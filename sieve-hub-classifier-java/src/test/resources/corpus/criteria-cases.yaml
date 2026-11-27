@@ -1,0 +1,252 @@
+# Synthetic messages, one or more per criteria rule. "priorities" lists every acceptable priority.
+- name: order-shipped-bg
+  from: "eMAG <noreply@emag.bg>"
+  subject: "Поръчка 41230987 е изпратена"
+  body: |
+    Здравейте, Иван,
+    Поръчка № 41230987 (Слушалки Sony WH-1000XM6, 1 бр., 649,00 лв.) е предадена на куриер Спиди.
+    Номер на товарителница: 6112 3344 5566. Очаквана доставка: 29.11.2026.
+  expect: { categories: [ORDERS_AND_DELIVERIES], priorities: [NORMAL, HIGH] }
+
+- name: shop-promotion-same-sender-bg
+  from: "eMAG <newsletter@emag.bg>"
+  subject: "Black Friday: до -60% на телевизори само днес!"
+  body: |
+    Най-големите намаления на годината започнаха. Разгледай офертите за телевизори, лаптопи и
+    телефони. Безплатна доставка над 50 лв. Отпиши се от бюлетина тук.
+  expect: { categories: [NOT_IMPORTANT], priorities: [NONE] }
+
+- name: rate-your-order-survey
+  from: "eMAG <feedback@emag.bg>"
+  subject: "Как оценявате поръчка 41110022?"
+  body: |
+    Вашето мнение е важно за нас! Оценете продуктите от последната си поръчка и спечелете
+    ваучер за 10 лв. Поръчката е доставена на 12.11.2026.
+  expect: { categories: [NOT_IMPORTANT], priorities: [NONE] }
+
+- name: parcel-awaiting-pickup-before-return
+  from: "Econt Express <noreply@econt.com>"
+  subject: "Пратка 1056 2233 4411 очаква получаване в офис"
+  body: |
+    Пратка 1056 2233 4411 от "Техномаркет ЕООД" е в офис София Лозенец.
+    Наложен платеж: 89,90 лв. Ако не бъде получена до 28.11.2026, ще бъде върната на подателя.
+  expect: { categories: [ORDERS_AND_DELIVERIES], priorities: [URGENT, HIGH] }
+
+- name: order-received-in-own-shop
+  from: "WooCommerce <shop@johndoe-ceramics.com>"
+  subject: "[John Doe Ceramics] New order #1043"
+  body: |
+    You've received the following order from Anna Schmidt:
+    Order #1043 (November 26, 2026)
+    Handmade mug "Blue Wave" x2 — €58.00. Shipping: DHL to Berlin. Payment: paid via Stripe.
+    Please prepare the order for shipping.
+  expect: { categories: [ORDERS_AND_DELIVERIES], priorities: [HIGH, URGENT] }
+
+- name: bank-statement
+  from: "Банка ДСК <statements@dskbank.bg>"
+  subject: "Месечно извлечение по сметка ****4471 за октомври 2026"
+  body: |
+    Уважаеми клиенти, приложено изпращаме месечното извлечение по Вашата сметка ****4471
+    за периода 01.10.2026 - 31.10.2026. Наличност в края на периода: 4 312,55 лв.
+  expect: { categories: [FINANCE], priorities: [NORMAL, HIGH] }
+
+- name: bank-newsletter-same-sender
+  from: "Банка ДСК <news@dskbank.bg>"
+  subject: "Новите ни потребителски кредити с лихва от 5,9%"
+  body: |
+    Реализирайте плановете си с нов потребителски кредит. Кандидатствайте онлайн за 5 минути.
+    Офертата е валидна до края на декември.
+  expect: { categories: [NOT_IMPORTANT], priorities: [NONE] }
+
+- name: vague-subject-invoice-needs-body
+  from: "Счетоводство <office@schetovodstvo-example.bg>"
+  subject: "Документ"
+  body: |
+    Здравейте, изпращаме фактура № 1234 за счетоводно обслужване през ноември
+    на стойност 240 лв. Срок за плащане: 10.12.2026. IBAN: BG80BNBG96611020345678.
+  expect: { categories: [FINANCE], priorities: [HIGH, NORMAL] }
+
+- name: tax-agency-notice
+  from: "НАП <noreply@nra.bg>"
+  subject: "Уведомление за задължение по ЗДДФЛ"
+  body: |
+    Уведомяваме Ви, че в информационната система на НАП е регистрирано задължение за
+    авансов данък в размер на 312,00 лв. със срок за плащане 15.01.2027.
+  expect: { categories: [INSTITUTIONS_AND_CONTRACTS, FINANCE], priorities: [HIGH, NORMAL] }
+
+- name: new-sign-in-alert
+  from: "Google <no-reply@accounts.google.com>"
+  subject: "Security alert: new sign-in on Linux"
+  body: |
+    Your Google Account john.doe@example.com was just signed in to from a new Linux device in
+    Frankfurt, Germany. If this was you, you don't need to do anything. If not, we'll help you
+    secure your account.
+  expect: { categories: [SECURITY_AND_ACCOUNTS], priorities: [NORMAL, HIGH, URGENT] }
+
+- name: domain-expiring
+  from: "Namecheap <support@namecheap.com>"
+  subject: "Your domain johndoe-ceramics.com expires in 7 days"
+  body: |
+    The domain johndoe-ceramics.com will expire on December 4, 2026. Auto-renew is OFF.
+    Renew now to avoid service interruption of your website and e-mail.
+  expect: { categories: [SECURITY_AND_ACCOUNTS], priorities: [HIGH, URGENT] }
+
+- name: login-code-requested
+  from: "Revolut <no-reply@revolut.com>"
+  subject: "Your verification code"
+  body: |
+    Your Revolut verification code is 482 913. It expires in 10 minutes. Never share it.
+  expect: { categories: [SECURITY_AND_ACCOUNTS], priorities: [NORMAL, HIGH, URGENT] }
+
+- name: backup-job-failed
+  from: "Cron Daemon <root@naspoint>"
+  subject: "Cron <root@naspoint> /usr/local/bin/backup.sh"
+  body: |
+    rsync: connection unexpectedly closed (0 bytes received so far) [Receiver]
+    rsync error: error in rsync protocol data stream (code 12) at io.c(232)
+    Backup of /srv/data to backup-host FAILED at 03:00:02.
+  expect: { categories: [SYSTEM_ALERTS], priorities: [URGENT, HIGH] }
+
+- name: backup-job-failed-repeated
+  from: "Cron Daemon <root@naspoint>"
+  subject: "Cron <root@naspoint> /usr/local/bin/backup.sh"
+  body: |
+    rsync error: error in rsync protocol data stream (code 12) at io.c(232)
+    Backup of /srv/data to backup-host FAILED at 03:00:02 (same error as the previous 6 days).
+  expect: { categories: [SYSTEM_ALERTS], priorities: [URGENT, HIGH] }
+
+- name: backup-job-succeeded
+  from: "Cron Daemon <root@naspoint>"
+  subject: "Cron <root@naspoint> /usr/local/bin/backup.sh"
+  body: |
+    sent 1,204,332 bytes  received 9,812 bytes  total size 88,123,456,789
+    Backup of /srv/data to backup-host finished successfully at 03:04:51.
+  expect: { categories: [NOT_IMPORTANT], priorities: [NONE] }
+
+- name: monitor-recovered
+  from: "UptimeRobot <alert@uptimerobot.com>"
+  subject: "Monitor is UP: johndoe-ceramics.com"
+  body: |
+    Your monitor johndoe-ceramics.com (https://johndoe-ceramics.com) is back UP
+    (HTTP 200) after 4 minutes of downtime.
+  expect: { categories: [NOT_IMPORTANT], priorities: [NONE] }
+
+- name: dmarc-aggregate-all-pass
+  from: "noreply-dmarc-support@google.com"
+  subject: "Report domain: johndoe-ceramics.com Submitter: google.com Report-ID: 1234567890"
+  body: |
+    DMARC aggregate report for johndoe-ceramics.com, 2026-11-25.
+    Source 185.12.4.7: 42 messages, SPF pass, DKIM pass, disposition none.
+    Source 209.85.220.41: 3 messages, SPF pass, DKIM pass, disposition none.
+  expect: { categories: [NOT_IMPORTANT], priorities: [NONE] }
+
+- name: clickup-comment-mention
+  from: "ClickUp <notifications@tasks.clickup.com>"
+  subject: "Comment Mention by Maria Ivanova"
+  body: |
+    Maria Ivanova commented on "Invoice export for Q4":
+    "@John Doe can you check why the export skips credit notes? The client needs it by Friday."
+  expect: { categories: [CORRESPONDENCE], priorities: [HIGH, URGENT] }
+
+- name: clickup-status-change
+  from: "ClickUp <notifications@tasks.clickup.com>"
+  subject: "Status changed: Invoice export for Q4"
+  body: |
+    Maria Ivanova changed status from "in progress" to "review" on "Invoice export for Q4".
+  expect: { categories: [NOT_IMPORTANT], priorities: [NONE] }
+
+- name: github-mentioned
+  from: "Peter Petrov <notifications@github.com>"
+  subject: "Re: [acme/billing] Fix rounding in VAT calculation (PR #192)"
+  body: |
+    @jdoe could you take a look at the rounding change in VatCalculator before we merge?
+    —
+    Reply to this email directly, view it on GitHub.
+    You are receiving this because you were mentioned.
+  expect: { categories: [CORRESPONDENCE], priorities: [HIGH, URGENT, NORMAL] }
+
+- name: github-subscribed-only
+  from: "Peter Petrov <notifications@github.com>"
+  subject: "Re: [acme/billing] Upgrade Spring Boot to 4.2 (PR #195)"
+  body: |
+    Rebased on main, tests are green now.
+    —
+    Reply to this email directly, view it on GitHub.
+    You are receiving this because you are subscribed to this thread.
+  expect: { categories: [NOT_IMPORTANT], priorities: [NONE] }
+
+- name: ci-failed-on-main
+  from: "GitLab <gitlab@gitlab.acme.dev>"
+  subject: "Failed pipeline for main | acme/billing | 8c1f2e3a"
+  body: |
+    Pipeline #4411 has failed!
+    Project: acme/billing  Branch: main  Commit: 8c1f2e3a "Merge branch 'vat-rounding'" by John Doe
+    Failed job: deploy-production (stage deploy).
+  expect: { categories: [SYSTEM_ALERTS], priorities: [URGENT, HIGH] }
+
+- name: ci-failed-on-colleague-branch
+  from: "GitLab <gitlab@gitlab.acme.dev>"
+  subject: "Failed pipeline for feature/export-pdf | acme/billing | 77ab9c01"
+  body: |
+    Pipeline #4415 has failed!
+    Project: acme/billing  Branch: feature/export-pdf  Commit: 77ab9c01 "WIP pdf export" by Peter Petrov
+    Merge request !88 by Peter Petrov. Failed job: unit-tests.
+  expect: { categories: [NOT_IMPORTANT], priorities: [NONE] }
+
+- name: hosting-invoice-in-spam
+  folder: SPAM
+  from: "Hetzner Online <billing@hetzner.com>"
+  subject: "Invoice R0024567890 for customer K1234567"
+  body: |
+    Dear John Doe, your invoice R0024567890 over €48.79 is now available. The amount will be
+    charged to your credit card on 01.12.2026.
+  expect: { categories: [FINANCE], priorities: [NORMAL, HIGH] }
+
+- name: newsletter-in-spam
+  folder: SPAM
+  from: "Crypto Daily <news@crypto-daily-news.io>"
+  subject: "This coin will 100x before Christmas"
+  body: |
+    Insiders are buying. Don't miss the next big thing. Join our premium signals group now.
+  expect: { categories: [NOT_IMPORTANT], priorities: [NONE] }
+
+- name: client-asks-for-quote-bg
+  from: "Георги Стоянов <g.stoyanov@stroyinvest-example.bg>"
+  subject: "Запитване за оферта"
+  body: |
+    Здравейте, г-н Доу,
+    бихте ли ни изпратили оферта за 200 броя керамични чаши с лого на фирмата до средата на
+    декември? Поздрави, Георги Стоянов, Стройинвест ООД
+  expect: { categories: [CORRESPONDENCE], priorities: [HIGH, NORMAL] }
+
+- name: reply-in-important-thread
+  from: "Anna Schmidt <anna.schmidt@example.de>"
+  subject: "Re: Order #1043 - delivery address"
+  thread: { category: ORDERS_AND_DELIVERIES, priority: HIGH, reason: "A buyer placed order #1043 that has to be shipped." }
+  body: |
+    Hi John, sorry, I made a mistake in the address - please ship order #1043 to
+    Torstraße 12, 10119 Berlin instead. Thank you!
+  expect: { categories: [ORDERS_AND_DELIVERIES, CORRESPONDENCE], priorities: [HIGH, URGENT] }
+
+- name: social-nudge
+  from: "LinkedIn <messages-noreply@linkedin.com>"
+  subject: "John, your expertise is requested"
+  body: |
+    Members are asking questions about ceramic glazing. Share your expertise and grow your
+    professional brand.
+  expect: { categories: [NOT_IMPORTANT], priorities: [NONE] }
+
+- name: new-version-available
+  from: "JetBrains <noreply@jetbrains.com>"
+  subject: "IntelliJ IDEA 2026.3 is available"
+  body: |
+    The new version brings faster indexing and improved Spring Boot 4 support. Update now.
+  expect: { categories: [NOT_IMPORTANT], priorities: [NONE] }
+
+- name: jira-assigned
+  from: "Jira <jira@acme.atlassian.net>"
+  subject: "[JIRA] (BILL-311) Credit notes missing in Q4 export"
+  body: |
+    Maria Ivanova assigned BILL-311 to you.
+    Priority: High. Due date: 03/Dec/2026.
+  expect: { categories: [CORRESPONDENCE], priorities: [HIGH, URGENT] }

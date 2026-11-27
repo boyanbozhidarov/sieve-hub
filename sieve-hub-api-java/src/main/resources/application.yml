@@ -1,0 +1,46 @@
+spring:
+  application:
+    name: sieve-hub-api
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${SIEVE_DB_URL:jdbc:postgresql://localhost:5432/sievehub}
+    # Owns nothing and has no BYPASSRLS, so row-level security applies (see src/main/docker/postgres-init).
+    username: sieve_api_app
+    password: ${SIEVE_API_APP_PASSWORD}
+  flyway:
+    user: sieve_api_migrator
+    password: ${SIEVE_API_MIGRATOR_PASSWORD}
+    schemas: api
+    default-schema: api
+    create-schemas: false
+    placeholders:
+      app_role: sieve_api_app
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        default_schema: api
+
+sieve:
+  api:
+    registration-enabled: ${SIEVE_REGISTRATION_ENABLED:false}
+    jwt:
+      secret: ${SIEVE_JWT_SECRET}
+      ttl: ${SIEVE_JWT_TTL:1h}
+      issuer: sieve-hub-api
+  isolation:
+    vault:
+      uri: ${SIEVE_VAULT_URI:http://localhost:8200}
+      token: ${SIEVE_VAULT_TOKEN}
+      transit-mount: transit
+      key-prefix: client-
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

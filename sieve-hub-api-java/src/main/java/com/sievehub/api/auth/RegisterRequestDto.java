@@ -1,0 +1,10 @@
+package com.sievehub.api.auth;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+
+public record RegisterRequestDto(
+        @NotBlank @Pattern(regexp = "[A-Za-z0-9._-]{3,50}") String username,
+        @NotBlank @Size(min = 12, max = 128) String password) {
+}

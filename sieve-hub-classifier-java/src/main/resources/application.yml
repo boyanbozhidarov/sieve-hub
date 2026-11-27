@@ -1,0 +1,26 @@
+spring:
+  application:
+    name: sieve-hub-classifier
+
+sieve:
+  classifier:
+    llm:
+      # Local Strata container (OpenAI-compatible). The first request after another model was
+      # loaded can take about a minute.
+      base-url: ${SIEVE_LLM_BASE_URL:http://127.0.0.1:8080/v1}
+      api-key: ${SIEVE_LLM_API_KEY}
+      model: ${SIEVE_LLM_MODEL:qwen3.8-flash-next-unsloth-ud-iq4_xs}
+      timeout: ${SIEVE_LLM_TIMEOUT:15m}
+      max-retries: 2
+      reasoning-effort: medium
+    batch-size: 20
+    snippet-chars: 400
+    body-max-chars: 6000
+    max-tool-calls: 20
+    max-reason-chars: 300
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
