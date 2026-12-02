@@ -39,7 +39,8 @@ Sieve Hub can read it, and **disconnects** it to stop. Nothing is changed at the
 `api_read`, runs Flyway), `sieve_api_app`, `sieve_api_read_owner` (owns the read views, no login) and
 `sieve_mailbox_reader_app` (SELECT on its views only). Mount it into `/docker-entrypoint-initdb.d/` of
 the PostgreSQL container with `SIEVE_API_MIGRATOR_PASSWORD`, `SIEVE_API_APP_PASSWORD` and
-`SIEVE_MAILBOX_READER_APP_PASSWORD` set. The integration tests use the same script.
+`SIEVE_MAILBOX_READER_APP_PASSWORD` set; the root `docker-compose.yml` does this. The integration tests use the
+same script.
 
 ## Configuration
 | Env | Notes |
@@ -54,6 +55,10 @@ the PostgreSQL container with `SIEVE_API_MIGRATOR_PASSWORD`, `SIEVE_API_APP_PASS
 | `SIEVE_RABBITMQ_HOST`, `SIEVE_RABBITMQ_PORT` | default `localhost`, `5672` |
 | `SIEVE_RABBITMQ_USERNAME`, `SIEVE_RABBITMQ_PASSWORD` | default user `sieve-api`; the password has no default |
 | `SIEVE_OUTBOX_POLL_INTERVAL` | default `1s` |
+
+Health probes are public: `/actuator/health/liveness`, and `/actuator/health/readiness`, which is down while
+PostgreSQL or RabbitMQ is unreachable. In Docker Compose the variable names in the root `.env` differ for the
+RabbitMQ password and the Vault token (`SIEVE_API_RABBITMQ_PASSWORD`, `SIEVE_API_VAULT_TOKEN`); compose maps them.
 
 ## Build and test
 Install the shared libraries first (contracts, then client-isolation: `mvn install` in each), then:

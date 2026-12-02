@@ -17,8 +17,7 @@ Update this file in the same task, right after any of these happens:
    search or by reading the one obvious file (manifest, compose file, README). Otherwise do not add it.
 2. **Evidence test:** the entry names the file(s) or command it comes from (`path/to/file`).
    No pointer → no entry.
-3. **Budget:** this file stays under **80 lines**. If adding would exceed it, first trim or move
-   entries — never add on top.
+3. **Budget:** this file stays under **80 lines**. If adding would exceed it, first trim or move entries — never add on top.
 
 Do not add: anything evident from names or signatures, standard framework behavior, README content,
 restated code, volatile details (line numbers, counts, temporary state). Keep entries to 1–2 lines,
@@ -31,22 +30,21 @@ pointers instead of copied code.
 
 ### Where to write
 This file is part of a network of agent guides (root: this file).
-- **Pointer test:** if every `path/...` pointer of an entry lies inside one subproject that has a
-  guide, the entry belongs in that guide — never here. Knowledge that names two or more subprojects
-  (contracts between them, end-to-end flows, shared config, root-level build/compose/CI, repo-wide
-  conventions) goes into the root guide. If unsure, write to the subproject guide.
+- **Pointer test:** if every `path/...` pointer of an entry lies inside one subproject with a guide, it belongs there —
+  never here. Knowledge naming two or more subprojects (contracts between them, end-to-end flows, shared config,
+  root-level build/compose/CI, repo-wide conventions) goes into the root guide. If unsure, use the subproject guide.
 - A subproject-specific item whose subproject has no guide goes under `### <path>/` in
   `## Overview` of the nearest parent guide; suggest creating a guide for it once it grows.
 - An entry in the wrong file is moved, never duplicated.
-- When a guide is added or removed, or its scope changes, update its row in the `## Subprojects`
-  table of its nearest parent guide.
+- When a guide is added, removed or rescoped, update its row in `## Subprojects` of its nearest parent guide.
+- **Public files:** guides, READMEs, `PROJECT_PLAN.md` and the YouTrack board are public. Personal or machine-specific
+  facts go only into the gitignored, optional [`CLAUDE.local.md`](CLAUDE.local.md) (read it if present, never copy out).
 
 ## Subprojects
-**Before planning, reading or changing anything under a path below, read its guide first** (unless
-it is already in your context). Reason: these guides are NOT loaded up front, and planning without
-them causes wrong assumptions. For tasks spanning several subprojects, read each affected guide.
-Do not inline or import them (e.g. Claude Code `@path`) — that loads them eagerly every session and
-defeats the network.
+**Before planning, reading or changing anything under a path below, read its guide first** (unless it is already in
+your context). Reason: these guides are NOT loaded up front, and planning without them causes wrong assumptions. For
+tasks spanning several subprojects, read each affected guide. Do not inline or import them (e.g. Claude Code `@path`)
+— that loads them eagerly every session and defeats the network.
 
 | Path | Guide | Read when |
 |---|---|---|
@@ -56,7 +54,8 @@ defeats the network.
 
 ## Build, run & test
 - No aggregator pom: `mvn install` contracts → client-isolation → then api, after every lib change.
-- Secrets: gitignored root `.env` (names in `.env.example`); only classifier reads it (`spring.config.import`).
+- `.env` (names in `.env.example`) feeds compose and the classifier. New compose service: own `postgres-init` mount,
+  `docker/rabbitmq-init` user, `docker/vault-init` policy + token; ports only in `docker-compose.override.yml`.
 
 ## Architecture & key flows
 - Design source of truth: `PROJECT_PLAN.md` (§1.9, §1.10); mailbox-reader/notification dirs are empty placeholders.
@@ -68,9 +67,9 @@ defeats the network.
 ## Conventions & invariants
 - Every client table: `client_id`, RLS `FORCE`, app role owning nothing without `BYPASSRLS`, separate migration
   role; one schema per service; foreign resources → 404 like missing ones (plan §2.10, `01-api-roles.sh`).
-- Layered packages (as customer-portal): `controller service repository mapper exception model/{dto/<feature>,entity,enums}`, `*Entity`.
-- Tickets: YouTrack `SH` (public board linked in `README.md`); commit subject `SH-<n> …`, branch
-  `task/SH-<n>-<slug>` (epic key if the PR covers the whole epic); state: In Review = PR open, Done = merged.
+- Layered packages: `controller service repository mapper exception model/{dto/<feature>,entity,enums}`, `*Entity`.
+- Tickets: public YouTrack [board](https://boyanbozhidarov.youtrack.cloud/agiles/218-1/current) (`SH`); commit `SH-<n> …`,
+  branch `task/SH-<n>-<slug>`, PR title with the key; Phase 2: task PRs into `epic/SH-14-imap-pipeline`, one epic PR to `main`.
 
 ## Gotchas
 Plan vs code: per-client Vault Transit key, not envelope encryption (`ClientCrypto.java`); §4 Maven/Vault chosen;

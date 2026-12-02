@@ -9,6 +9,9 @@ spring:
     # Owns nothing and has no BYPASSRLS, so row-level security applies (see src/main/docker/postgres-init).
     username: sieve_api_app
     password: ${SIEVE_API_APP_PASSWORD}
+    hikari:
+      # Milliseconds. Also bounds the readiness probe's db check while the database is down (default 30000).
+      connection-timeout: 5000
   flyway:
     user: sieve_api_migrator
     password: ${SIEVE_API_MIGRATOR_PASSWORD}
@@ -57,3 +60,12 @@ management:
     web:
       exposure:
         include: health
+  endpoint:
+    health:
+      probes:
+        # Outside Kubernetes the liveness/readiness groups are off by default.
+        enabled: true
+      group:
+        readiness:
+          # Not ready while the database or the broker is unreachable (PROJECT_PLAN.md 1.10).
+          include: readinessState, db, rabbit
