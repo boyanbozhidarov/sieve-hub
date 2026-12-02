@@ -18,6 +18,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.testcontainers.rabbitmq.RabbitMQContainer;
 import org.testcontainers.utility.MountableFile;
 import org.testcontainers.vault.VaultContainer;
 
@@ -25,8 +26,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Runs the API against real PostgreSQL (roles created by the same init script as in Docker) and
- * Vault. The application connects as {@code sieve_api_app}, so row-level security is active.
+ * Runs the API against real PostgreSQL (roles created by the same init script as in Docker), Vault
+ * and RabbitMQ. The application connects as {@code sieve_api_app}, so row-level security is active.
  */
 @SpringBootTest(properties = "sieve.api.registration-enabled=true")
 @AutoConfigureMockMvc
@@ -36,11 +37,14 @@ public abstract class AbstractApiIntegrationTest {
             Base64.getEncoder().encodeToString("test-secret-of-at-least-32-bytes!!".getBytes());
     protected static final String PASSWORD = "correct horse battery";
 
+    protected static final String MAILBOX_READER_PASSWORD = "mailbox-reader-pw";
+
     private static final String VAULT_TOKEN = "test-root-token";
 
     protected static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18-alpine")
             .withEnv("SIEVE_API_MIGRATOR_PASSWORD", "migrator-pw")
             .withEnv("SIEVE_API_APP_PASSWORD", "app-pw")
+            .withEnv("SIEVE_MAILBOX_READER_APP_PASSWORD", MAILBOX_READER_PASSWORD)
             .withCopyFileToContainer(
                     MountableFile.forHostPath("src/main/docker/postgres-init/01-api-roles.sh", 0755),
                     "/docker-entrypoint-initdb.d/01-api-roles.sh");
@@ -49,9 +53,12 @@ public abstract class AbstractApiIntegrationTest {
             .withVaultToken(VAULT_TOKEN)
             .withInitCommand("secrets enable transit");
 
+    private static final RabbitMQContainer RABBITMQ = new RabbitMQContainer("rabbitmq:4-alpine");
+
     static {
         POSTGRES.start();
         VAULT.start();
+        RABBITMQ.start();
     }
 
     @Autowired
@@ -67,6 +74,10 @@ public abstract class AbstractApiIntegrationTest {
         registry.add("sieve.api.jwt.secret", () -> JWT_SECRET);
         registry.add("sieve.isolation.vault.uri", VAULT::getHttpHostAddress);
         registry.add("sieve.isolation.vault.token", () -> VAULT_TOKEN);
+        registry.add("spring.rabbitmq.host", RABBITMQ::getHost);
+        registry.add("spring.rabbitmq.port", RABBITMQ::getAmqpPort);
+        registry.add("spring.rabbitmq.username", RABBITMQ::getAdminUsername);
+        registry.add("spring.rabbitmq.password", RABBITMQ::getAdminPassword);
     }
 
     /** Registers a client with a unique username and returns its access token. */
@@ -80,7 +91,7 @@ public abstract class AbstractApiIntegrationTest {
                 token.get("accessToken").stringValue());
     }
 
-    protected UUID createMailbox(TestClient client, String appPassword) throws Exception {
+    protected UUID connectMailbox(TestClient client, String appPassword) throws Exception {
         JsonNode mailbox = json(postJson("/api/mailboxes", client.token(), Map.of(
                 "displayName", "Work", "host", "imap.example.com", "port", 993,
                 "username", client.username() + "@example.com", "appPassword", appPassword))

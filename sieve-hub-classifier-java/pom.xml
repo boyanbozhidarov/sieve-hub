@@ -48,6 +48,11 @@
             <version>${langchain4j.version}</version>
         </dependency>
         <dependency>
+            <groupId>dev.langchain4j</groupId>
+            <artifactId>langchain4j</artifactId>
+            <version>${langchain4j.version}</version>
+        </dependency>
+        <dependency>
             <groupId>org.mapstruct</groupId>
             <artifactId>mapstruct</artifactId>
             <version>${mapstruct.version}</version>
@@ -111,7 +116,7 @@
     </build>
 
     <profiles>
-        <!-- Runs the corpus and prompt-injection suites against the real local model (Strata). -->
+        <!-- Runs the corpus and prompt-injection suites against the configured cloud model. -->
         <profile>
             <id>llm</id>
             <build>

@@ -1,0 +1,227 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1300" height="1118" viewBox="0 0 1300 1118" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#3c4043"/>
+    </marker>
+  </defs>
+  <rect width="1300" height="1118" fill="#ffffff"/>
+  <text x="30" y="40" font-size="22" font-weight="700" fill="#202124">Sieve Hub: end-to-end flow</text>
+  <text x="30" y="62" font-size="13" fill="#5f6368">Target architecture from PROJECT_PLAN.md (1.9, 1.10). Colours show what is built today.</text>
+  <rect x="860" y="22" width="22" height="14" rx="3" fill="#e6f4ea" stroke="#1e8e3e" stroke-width="2"/>
+  <text x="888" y="34" font-size="11" fill="#3c4043">implemented</text>
+  <rect x="1060" y="22" width="22" height="14" rx="3" fill="#fef7e0" stroke="#e37400" stroke-width="2"/>
+  <text x="1088" y="34" font-size="11" fill="#3c4043">partially implemented</text>
+  <rect x="860" y="46" width="22" height="14" rx="3" fill="#f1f3f4" stroke="#80868b" stroke-width="2" stroke-dasharray="6 4"/>
+  <text x="888" y="58" font-size="11" fill="#3c4043">planned (empty module)</text>
+  <rect x="1060" y="46" width="22" height="14" rx="3" fill="#e8f0fe" stroke="#1a73e8" stroke-width="2"/>
+  <text x="1088" y="58" font-size="11" fill="#3c4043">external system</text>
+  <rect x="30" y="100" width="190" height="70" rx="8" fill="#e8f0fe" stroke="#1a73e8" stroke-width="2"/>
+  <text x="125.0" y="128" font-size="15" font-weight="700" text-anchor="middle" fill="#202124">User</text>
+  <text x="125.0" y="148" font-size="12" text-anchor="middle" fill="#3c4043">Angular web UI (planned)</text>
+  <rect x="30" y="262" width="190" height="76" rx="8" fill="#e8f0fe" stroke="#1a73e8" stroke-width="2"/>
+  <text x="125.0" y="290" font-size="15" font-weight="700" text-anchor="middle" fill="#202124">Mail providers</text>
+  <text x="125.0" y="310" font-size="12" text-anchor="middle" fill="#3c4043">Gmail API · IMAP</text>
+  <rect x="30" y="460" width="190" height="70" rx="8" fill="#e8f0fe" stroke="#1a73e8" stroke-width="2"/>
+  <text x="125.0" y="488" font-size="15" font-weight="700" text-anchor="middle" fill="#202124">Push channels</text>
+  <text x="125.0" y="508" font-size="12" text-anchor="middle" fill="#3c4043">ntfy topic per client · Web Push</text>
+  <rect x="290" y="90" width="270" height="130" rx="8" fill="#e6f4ea" stroke="#1e8e3e" stroke-width="2"/>
+  <text x="306" y="114" font-size="15" font-weight="700" fill="#202124">sieve-hub-api-java</text>
+  <text x="306" y="136" font-size="12" fill="#3c4043">JWT login, clients, mailboxes</text>
+  <text x="306" y="154" font-size="12" fill="#3c4043">publishes mailbox/profile events</text>
+  <text x="306" y="172" font-size="12" fill="#3c4043">consumes status + verdicts → SSE</text>
+  <text x="306" y="190" font-size="12" fill="#3c4043">only service with an Ingress</text>
+  <rect x="290" y="250" width="270" height="120" rx="8" fill="#f1f3f4" stroke="#80868b" stroke-width="2" stroke-dasharray="6 4"/>
+  <text x="306" y="274" font-size="15" font-weight="700" fill="#202124">sieve-hub-mailbox-reader-java</text>
+  <text x="306" y="296" font-size="12" fill="#3c4043">consumes MailboxConnected</text>
+  <text x="306" y="314" font-size="12" fill="#3c4043">Gmail history.list · IMAP IDLE</text>
+  <text x="306" y="332" font-size="12" fill="#3c4043">stores mail encrypted (client key)</text>
+  <rect x="290" y="450" width="270" height="110" rx="8" fill="#f1f3f4" stroke="#80868b" stroke-width="2" stroke-dasharray="6 4"/>
+  <text x="306" y="474" font-size="15" font-weight="700" fill="#202124">sieve-hub-notification-java</text>
+  <text x="306" y="496" font-size="12" fill="#3c4043">consumes MailClassified</text>
+  <text x="306" y="514" font-size="12" fill="#3c4043">push for important mail</text>
+  <text x="306" y="532" font-size="12" fill="#3c4043">scheduled digests</text>
+  <rect x="620" y="80" width="280" height="480" rx="8" fill="#f1f3f4" stroke="#80868b" stroke-width="2" stroke-dasharray="6 4"/>
+  <text x="760.0" y="102" font-size="15" font-weight="700" text-anchor="middle" fill="#202124">RabbitMQ</text>
+  <text x="760.0" y="119" font-size="11" text-anchor="middle" fill="#3c4043">exchange per service · quorum queues</text>
+  <rect x="635" y="128" width="250" height="80" rx="6" fill="#fef7e0" stroke="#e37400" stroke-width="1.5"/>
+  <text x="760.0" y="145" font-size="11" font-weight="700" text-anchor="middle" fill="#3c4043">from sieve-hub-api-java:</text>
+  <text x="760.0" y="161" font-size="11" text-anchor="middle" fill="#3c4043">MailboxConnected / Disconnected,</text>
+  <text x="760.0" y="177" font-size="11" text-anchor="middle" fill="#3c4043">ClientProfileChanged, test commands</text>
+  <text x="760.0" y="197" font-size="11" text-anchor="middle" fill="#3c4043">to it: MailboxStatusChanged, MailClassified</text>
+  <rect x="635" y="285" width="250" height="50" rx="6" fill="#ffffff" stroke="#80868b" stroke-width="1.5"/>
+  <text x="760.0" y="305" font-size="12" text-anchor="middle" fill="#3c4043">MailStored</text>
+  <text x="760.0" y="323" font-size="11" text-anchor="middle" fill="#3c4043">live and backfill queues</text>
+  <text x="760.0" y="375" font-size="11" text-anchor="middle" fill="#3c4043">messages carry ids only:</text>
+  <text x="760.0" y="393" font-size="11" text-anchor="middle" fill="#3c4043">clientId · mailboxId · messageId</text>
+  <text x="760.0" y="411" font-size="11" text-anchor="middle" fill="#3c4043">never mail content or secrets</text>
+  <text x="760.0" y="435" font-size="11" text-anchor="middle" fill="#3c4043">retry with backoff → DLQ</text>
+  <rect x="635" y="470" width="250" height="50" rx="6" fill="#ffffff" stroke="#80868b" stroke-width="1.5"/>
+  <text x="760.0" y="490" font-size="12" text-anchor="middle" fill="#3c4043">MailClassified</text>
+  <text x="760.0" y="508" font-size="11" text-anchor="middle" fill="#3c4043">+ test notification results</text>
+  <rect x="960" y="250" width="300" height="130" rx="8" fill="#fef7e0" stroke="#e37400" stroke-width="2"/>
+  <text x="976" y="274" font-size="15" font-weight="700" fill="#202124">sieve-hub-classifier-java</text>
+  <text x="976" y="296" font-size="12" fill="#3c4043">checks mailbox owner, decrypts</text>
+  <text x="976" y="314" font-size="12" fill="#3c4043">rules → one-client LLM batch</text>
+  <text x="976" y="332" font-size="12" fill="#3c4043">read_body tool, JSON verdict</text>
+  <text x="976" y="350" font-size="12" fill="#3c4043">prefetch = LLM concurrency</text>
+  <rect x="960" y="430" width="300" height="80" rx="8" fill="#e8f0fe" stroke="#1a73e8" stroke-width="2"/>
+  <text x="1110.0" y="458" font-size="15" font-weight="700" text-anchor="middle" fill="#202124">LLM</text>
+  <text x="1110.0" y="478" font-size="12" text-anchor="middle" fill="#3c4043">Alibaba Cloud Model Studio</text>
+  <text x="1110.0" y="496" font-size="12" text-anchor="middle" fill="#3c4043">qwen3.8-flash (DashScope)</text>
+  <line x1="220" y1="135" x2="288" y2="135" stroke="#3c4043" stroke-width="2" fill="none" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+  <circle cx="255.0" cy="135" r="11" fill="#ffffff" stroke="#3c4043" stroke-width="1.5"/>
+  <text x="255.0" y="135" font-size="11" font-weight="700" fill="#202124" text-anchor="middle" dominant-baseline="central">1</text>
+  <line x1="560" y1="140" x2="633" y2="145" stroke="#3c4043" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+  <circle cx="597.5" cy="142" r="11" fill="#ffffff" stroke="#3c4043" stroke-width="1.5"/>
+  <text x="597.5" y="142" font-size="11" font-weight="700" fill="#202124" text-anchor="middle" dominant-baseline="central">2</text>
+  <line x1="633" y1="190" x2="562" y2="190" stroke="#3c4043" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+  <circle cx="597.5" cy="190" r="11" fill="#ffffff" stroke="#3c4043" stroke-width="1.5"/>
+  <text x="597.5" y="190" font-size="11" font-weight="700" fill="#202124" text-anchor="middle" dominant-baseline="central">10</text>
+  <line x1="220" y1="300" x2="288" y2="300" stroke="#3c4043" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+  <circle cx="255.0" cy="300" r="11" fill="#ffffff" stroke="#3c4043" stroke-width="1.5"/>
+  <text x="255.0" y="300" font-size="11" font-weight="700" fill="#202124" text-anchor="middle" dominant-baseline="central">3</text>
+  <line x1="560" y1="300" x2="633" y2="310" stroke="#3c4043" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+  <circle cx="597.5" cy="305" r="11" fill="#ffffff" stroke="#3c4043" stroke-width="1.5"/>
+  <text x="597.5" y="305" font-size="11" font-weight="700" fill="#202124" text-anchor="middle" dominant-baseline="central">4</text>
+  <line x1="885" y1="310" x2="958" y2="305" stroke="#3c4043" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+  <circle cx="922.5" cy="307" r="11" fill="#ffffff" stroke="#3c4043" stroke-width="1.5"/>
+  <text x="922.5" y="307" font-size="11" font-weight="700" fill="#202124" text-anchor="middle" dominant-baseline="central">5</text>
+  <line x1="1110.0" y1="382" x2="1110.0" y2="428" stroke="#3c4043" stroke-width="2" fill="none" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+  <circle cx="1110.0" cy="405" r="11" fill="#ffffff" stroke="#3c4043" stroke-width="1.5"/>
+  <text x="1110.0" y="405" font-size="11" font-weight="700" fill="#202124" text-anchor="middle" dominant-baseline="central">6</text>
+  <polyline points="960,345 922.5,345 922.5,495 887,495" stroke="#3c4043" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+  <circle cx="922.5" cy="420" r="11" fill="#ffffff" stroke="#3c4043" stroke-width="1.5"/>
+  <text x="922.5" y="420" font-size="11" font-weight="700" fill="#202124" text-anchor="middle" dominant-baseline="central">7</text>
+  <line x1="635" y1="495" x2="562" y2="495" stroke="#3c4043" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+  <circle cx="597.5" cy="495" r="11" fill="#ffffff" stroke="#3c4043" stroke-width="1.5"/>
+  <text x="597.5" y="495" font-size="11" font-weight="700" fill="#202124" text-anchor="middle" dominant-baseline="central">8</text>
+  <line x1="290" y1="495" x2="222" y2="495" stroke="#3c4043" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+  <circle cx="255.0" cy="495" r="11" fill="#ffffff" stroke="#3c4043" stroke-width="1.5"/>
+  <text x="255.0" y="495" font-size="11" font-weight="700" fill="#202124" text-anchor="middle" dominant-baseline="central">9</text>
+  <polyline points="30,495 14,495 14,135 28,135" stroke="#3c4043" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+  <rect x="298" y="199" width="254" height="16" rx="3" fill="#f3e8fd" stroke="#9334e6" stroke-width="1"/>
+  <text x="425" y="207" font-size="10" text-anchor="middle" dominant-baseline="central" fill="#6b2fae">client-isolation library (in-process)</text>
+  <rect x="298" y="349" width="254" height="16" rx="3" fill="#f3e8fd" stroke="#9334e6" stroke-width="1"/>
+  <text x="425" y="357" font-size="10" text-anchor="middle" dominant-baseline="central" fill="#6b2fae">client-isolation library (in-process)</text>
+  <rect x="298" y="539" width="254" height="16" rx="3" fill="#f3e8fd" stroke="#9334e6" stroke-width="1"/>
+  <text x="425" y="547" font-size="10" text-anchor="middle" dominant-baseline="central" fill="#6b2fae">client-isolation library (in-process)</text>
+  <rect x="968" y="359" width="284" height="16" rx="3" fill="#f3e8fd" stroke="#9334e6" stroke-width="1"/>
+  <text x="1110" y="367" font-size="10" text-anchor="middle" dominant-baseline="central" fill="#6b2fae">client-isolation library (in-process)</text>
+  <rect x="30" y="580" width="1240" height="140" rx="8" fill="#f3e8fd" stroke="#9334e6" stroke-width="2"/>
+  <text x="46" y="602" font-size="13" font-weight="700" fill="#202124">Client isolation layer: sieve-hub-client-isolation-java, runs inside every service (no extra hop)</text>
+  <rect x="46" y="618" width="250" height="40" rx="6" fill="#ffffff" stroke="#9334e6" stroke-width="1.5"/>
+  <text x="171" y="635" font-size="11" font-weight="700" text-anchor="middle" fill="#202124">clientId: JWT sub (HTTP)</text>
+  <text x="171" y="650" font-size="11" text-anchor="middle" fill="#3c4043">or message + mailbox-owner check</text>
+  <line x1="296" y1="638" x2="324" y2="638" stroke="#3c4043" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+  <rect x="326" y="618" width="180" height="40" rx="6" fill="#ffffff" stroke="#9334e6" stroke-width="1.5"/>
+  <text x="416" y="635" font-size="11" font-weight="700" text-anchor="middle" fill="#202124">ClientContext.runAs</text>
+  <text x="416" y="650" font-size="11" text-anchor="middle" fill="#3c4043">ThreadLocal, per thread</text>
+  <line x1="506" y1="638" x2="534" y2="638" stroke="#3c4043" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+  <rect x="536" y="618" width="250" height="40" rx="6" fill="#ffffff" stroke="#9334e6" stroke-width="1.5"/>
+  <text x="661" y="635" font-size="11" font-weight="700" text-anchor="middle" fill="#202124">transaction begin</text>
+  <text x="661" y="650" font-size="11" text-anchor="middle" fill="#3c4043">set_config('app.client_id', id, true)</text>
+  <line x1="786" y1="638" x2="814" y2="638" stroke="#3c4043" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+  <rect x="816" y="618" width="220" height="40" rx="6" fill="#ffffff" stroke="#9334e6" stroke-width="1.5"/>
+  <text x="926" y="635" font-size="11" font-weight="700" text-anchor="middle" fill="#202124">PostgreSQL RLS (FORCE)</text>
+  <text x="926" y="650" font-size="11" text-anchor="middle" fill="#3c4043">returns only this client's rows</text>
+  <polyline points="416,658 416,690 534,690" stroke="#3c4043" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+  <rect x="536" y="670" width="250" height="40" rx="6" fill="#ffffff" stroke="#9334e6" stroke-width="1.5"/>
+  <text x="661" y="687" font-size="11" font-weight="700" text-anchor="middle" fill="#202124">ClientCrypto</text>
+  <text x="661" y="702" font-size="11" text-anchor="middle" fill="#3c4043">encrypt / decrypt, no client argument</text>
+  <line x1="786" y1="690" x2="814" y2="690" stroke="#3c4043" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+  <rect x="816" y="670" width="220" height="40" rx="6" fill="#ffffff" stroke="#9334e6" stroke-width="1.5"/>
+  <text x="926" y="687" font-size="11" font-weight="700" text-anchor="middle" fill="#202124">Vault Transit</text>
+  <text x="926" y="702" font-size="11" text-anchor="middle" fill="#3c4043">one key per client</text>
+  <text x="1056" y="636" font-size="11" fill="#3c4043">no context → empty setting →</text>
+  <text x="1056" y="652" font-size="11" fill="#3c4043">RLS returns nothing</text>
+  <text x="1056" y="676" font-size="11" fill="#3c4043">runAs wraps the transaction;</text>
+  <text x="1056" y="692" font-size="11" fill="#3c4043">@Async / executors call it again</text>
+  <text x="30" y="742" font-size="12" font-weight="700" fill="#5f6368">WHO USES WHAT: shared infrastructure and libraries</text>
+  <text x="40" y="772" font-size="13" font-weight="700" fill="#202124">Service</text>
+  <rect x="245" y="752" width="300" height="46" rx="0" fill="#e6f4ea" stroke="#1e8e3e" stroke-width="2"/>
+  <text x="255" y="772" font-size="12" font-weight="700" fill="#202124">PostgreSQL</text>
+  <text x="255" y="789" font-size="11" fill="#3c4043">schema per service, RLS with FORCE</text>
+  <rect x="545" y="752" width="200" height="46" rx="0" fill="#e6f4ea" stroke="#1e8e3e" stroke-width="2"/>
+  <text x="555" y="772" font-size="12" font-weight="700" fill="#202124">Vault Transit</text>
+  <text x="555" y="789" font-size="11" fill="#3c4043">one key per client</text>
+  <rect x="745" y="752" width="150" height="46" rx="0" fill="#f1f3f4" stroke="#80868b" stroke-width="2" stroke-dasharray="6 4"/>
+  <text x="755" y="772" font-size="12" font-weight="700" fill="#202124">Redis</text>
+  <text x="755" y="789" font-size="11" fill="#3c4043">keys carry the client id</text>
+  <rect x="895" y="752" width="215" height="46" rx="0" fill="#fef7e0" stroke="#e37400" stroke-width="2"/>
+  <text x="905" y="772" font-size="12" font-weight="700" fill="#202124">sieve-hub-client-isolation-java</text>
+  <text x="905" y="789" font-size="11" fill="#3c4043">shared library</text>
+  <rect x="1110" y="752" width="160" height="46" rx="0" fill="#fef7e0" stroke="#e37400" stroke-width="2"/>
+  <text x="1120" y="772" font-size="12" font-weight="700" fill="#202124">sieve-hub-contracts-java</text>
+  <text x="1120" y="789" font-size="11" fill="#3c4043">message DTOs</text>
+  <rect x="30" y="798" width="215" height="66" rx="0" fill="#e6f4ea" stroke="#1e8e3e" stroke-width="2"/>
+  <text x="40" y="835" font-size="12" font-weight="700" fill="#202124">sieve-hub-api-java</text>
+  <rect x="245" y="798" width="300" height="66" rx="0" fill="#ffffff" stroke="#dadce0" stroke-width="1"/>
+  <text x="253" y="819" font-size="11" fill="#3c4043">own schema: clients, mailboxes, credentials, settings</text>
+  <text x="253" y="835" font-size="11" fill="#3c4043">reads views of sieve-hub-mailbox-reader-java (mail)</text>
+  <text x="253" y="851" font-size="11" fill="#3c4043">and sieve-hub-classifier-java (verdicts)</text>
+  <rect x="545" y="798" width="200" height="66" rx="0" fill="#ffffff" stroke="#dadce0" stroke-width="1"/>
+  <text x="553" y="827" font-size="11" fill="#3c4043">encrypts mailbox secrets;</text>
+  <text x="553" y="843" font-size="11" fill="#3c4043">decrypts mail for the UI</text>
+  <rect x="745" y="798" width="150" height="66" rx="0" fill="#fafafa" stroke="#dadce0" stroke-width="1"/>
+  <text x="820.0" y="835" font-size="11" text-anchor="middle" fill="#9aa0a6">not used</text>
+  <rect x="895" y="798" width="215" height="66" rx="0" fill="#ffffff" stroke="#dadce0" stroke-width="1"/>
+  <text x="903" y="827" font-size="11" fill="#3c4043">in use: context, RLS,</text>
+  <text x="903" y="843" font-size="11" fill="#3c4043">ClientCrypto</text>
+  <rect x="1110" y="798" width="160" height="66" rx="0" fill="#ffffff" stroke="#dadce0" stroke-width="1"/>
+  <text x="1118" y="819" font-size="11" fill="#3c4043">publishes Mailbox(Dis)</text>
+  <text x="1118" y="835" font-size="11" fill="#3c4043">Connected via outbox;</text>
+  <text x="1118" y="851" font-size="11" fill="#3c4043">view api_read.v1_mailbox</text>
+  <rect x="30" y="864" width="215" height="66" rx="0" fill="#f1f3f4" stroke="#80868b" stroke-width="2" stroke-dasharray="6 4"/>
+  <text x="40" y="901" font-size="12" font-weight="700" fill="#202124">sieve-hub-mailbox-reader-java</text>
+  <rect x="245" y="864" width="300" height="66" rx="0" fill="#ffffff" stroke="#dadce0" stroke-width="1"/>
+  <text x="253" y="885" font-size="11" fill="#3c4043">own schema: stored mail (encrypted), checkpoints</text>
+  <text x="253" y="901" font-size="11" fill="#3c4043">reads views of sieve-hub-api-java</text>
+  <text x="253" y="917" font-size="11" fill="#3c4043">(mailboxes, credentials)</text>
+  <rect x="545" y="864" width="200" height="66" rx="0" fill="#ffffff" stroke="#dadce0" stroke-width="1"/>
+  <text x="553" y="893" font-size="11" fill="#3c4043">decrypts credentials;</text>
+  <text x="553" y="909" font-size="11" fill="#3c4043">encrypts fetched mail</text>
+  <rect x="745" y="864" width="150" height="66" rx="0" fill="#ffffff" stroke="#dadce0" stroke-width="1"/>
+  <text x="753" y="901" font-size="11" fill="#3c4043">dedup locks</text>
+  <rect x="895" y="864" width="215" height="66" rx="0" fill="#ffffff" stroke="#dadce0" stroke-width="1"/>
+  <text x="903" y="893" font-size="11" fill="#3c4043">context per message,</text>
+  <text x="903" y="909" font-size="11" fill="#3c4043">mailbox-owner check</text>
+  <rect x="1110" y="864" width="160" height="66" rx="0" fill="#ffffff" stroke="#dadce0" stroke-width="1"/>
+  <text x="1118" y="893" font-size="11" fill="#3c4043">consumes mailbox events,</text>
+  <text x="1118" y="909" font-size="11" fill="#3c4043">publishes MailStored</text>
+  <rect x="30" y="930" width="215" height="66" rx="0" fill="#fef7e0" stroke="#e37400" stroke-width="2"/>
+  <text x="40" y="967" font-size="12" font-weight="700" fill="#202124">sieve-hub-classifier-java</text>
+  <rect x="245" y="930" width="300" height="66" rx="0" fill="#ffffff" stroke="#dadce0" stroke-width="1"/>
+  <text x="253" y="951" font-size="11" fill="#3c4043">own schema: verdicts</text>
+  <text x="253" y="967" font-size="11" fill="#3c4043">reads views of sieve-hub-api-java (rules)</text>
+  <text x="253" y="983" font-size="11" fill="#3c4043">and sieve-hub-mailbox-reader-java (mail)</text>
+  <rect x="545" y="930" width="200" height="66" rx="0" fill="#ffffff" stroke="#dadce0" stroke-width="1"/>
+  <text x="553" y="967" font-size="11" fill="#3c4043">decrypts mail for the LLM</text>
+  <rect x="745" y="930" width="150" height="66" rx="0" fill="#ffffff" stroke="#dadce0" stroke-width="1"/>
+  <text x="753" y="959" font-size="11" fill="#3c4043">classification caches,</text>
+  <text x="753" y="975" font-size="11" fill="#3c4043">LLM rate limits</text>
+  <rect x="895" y="930" width="215" height="66" rx="0" fill="#ffffff" stroke="#dadce0" stroke-width="1"/>
+  <text x="903" y="959" font-size="11" fill="#3c4043">context per message,</text>
+  <text x="903" y="975" font-size="11" fill="#3c4043">mailbox-owner check</text>
+  <rect x="1110" y="930" width="160" height="66" rx="0" fill="#ffffff" stroke="#dadce0" stroke-width="1"/>
+  <text x="1118" y="959" font-size="11" fill="#3c4043">consumes MailStored,</text>
+  <text x="1118" y="975" font-size="11" fill="#3c4043">publishes MailClassified</text>
+  <rect x="30" y="996" width="215" height="82" rx="0" fill="#f1f3f4" stroke="#80868b" stroke-width="2" stroke-dasharray="6 4"/>
+  <text x="40" y="1041" font-size="12" font-weight="700" fill="#202124">sieve-hub-notification-java</text>
+  <rect x="245" y="996" width="300" height="82" rx="0" fill="#ffffff" stroke="#dadce0" stroke-width="1"/>
+  <text x="253" y="1017" font-size="11" fill="#3c4043">own schema: notification state</text>
+  <text x="253" y="1033" font-size="11" fill="#3c4043">reads views of sieve-hub-api-java,</text>
+  <text x="253" y="1049" font-size="11" fill="#3c4043">sieve-hub-mailbox-reader-java,</text>
+  <text x="253" y="1065" font-size="11" fill="#3c4043">sieve-hub-classifier-java</text>
+  <rect x="545" y="996" width="200" height="82" rx="0" fill="#ffffff" stroke="#dadce0" stroke-width="1"/>
+  <text x="553" y="1033" font-size="11" fill="#3c4043">decrypts subject, category,</text>
+  <text x="553" y="1049" font-size="11" fill="#3c4043">reason only</text>
+  <rect x="745" y="996" width="150" height="82" rx="0" fill="#ffffff" stroke="#dadce0" stroke-width="1"/>
+  <text x="753" y="1041" font-size="11" fill="#3c4043">digest job locks</text>
+  <rect x="895" y="996" width="215" height="82" rx="0" fill="#ffffff" stroke="#dadce0" stroke-width="1"/>
+  <text x="903" y="1033" font-size="11" fill="#3c4043">context per message,</text>
+  <text x="903" y="1049" font-size="11" fill="#3c4043">mailbox-owner check</text>
+  <rect x="1110" y="996" width="160" height="82" rx="0" fill="#ffffff" stroke="#dadce0" stroke-width="1"/>
+  <text x="1118" y="1033" font-size="11" fill="#3c4043">consumes MailClassified,</text>
+  <text x="1118" y="1049" font-size="11" fill="#3c4043">test commands</text>
+  <text x="30" y="1100" font-size="11" fill="#3c4043">Rules: no service-to-service HTTP · RabbitMQ only (commands, events) · transactional outbox · idempotent consumers · user actions: 202 + result via SSE · Kubernetes: Ingress only for sieve-hub-api-java, KEDA on queue length</text>
+</svg>

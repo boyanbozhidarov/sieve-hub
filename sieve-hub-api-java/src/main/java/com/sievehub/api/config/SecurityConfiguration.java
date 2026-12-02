@@ -23,7 +23,7 @@ import org.springframework.security.oauth2.server.resource.web.authentication.Be
 import org.springframework.security.web.SecurityFilterChain;
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
-import com.sievehub.api.auth.ClientContextFilter;
+import com.sievehub.api.security.ClientContextFilter;
 
 /**
  * Stateless JWT security: no sessions, no CSRF (tokens are sent as Bearer headers, never as cookies).

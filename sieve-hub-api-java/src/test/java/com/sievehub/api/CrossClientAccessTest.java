@@ -31,7 +31,7 @@ class CrossClientAccessTest extends AbstractApiIntegrationTest {
     void otherClientsMailboxLooksExactlyLikeAMissingOne() throws Exception {
         TestClient alice = newClient();
         TestClient bob = newClient();
-        UUID alicesMailbox = createMailbox(alice, "alice-app-password");
+        UUID alicesMailbox = connectMailbox(alice, "alice-app-password");
 
         String foreign = getAs("/api/mailboxes/" + alicesMailbox, bob.token())
                 .andExpect(status().isNotFound()).andReturn().getResponse().getContentAsString();
@@ -46,7 +46,7 @@ class CrossClientAccessTest extends AbstractApiIntegrationTest {
     void clientCannotDeleteAnotherClientsMailbox() throws Exception {
         TestClient alice = newClient();
         TestClient bob = newClient();
-        UUID alicesMailbox = createMailbox(alice, "alice-app-password");
+        UUID alicesMailbox = connectMailbox(alice, "alice-app-password");
 
         mockMvc.perform(delete("/api/mailboxes/" + alicesMailbox).header(HttpHeaders.AUTHORIZATION, bearer(bob)))
                 .andExpect(status().isNotFound());
@@ -58,8 +58,8 @@ class CrossClientAccessTest extends AbstractApiIntegrationTest {
     void listContainsOnlyOwnMailboxes() throws Exception {
         TestClient alice = newClient();
         TestClient bob = newClient();
-        UUID alicesMailbox = createMailbox(alice, "alice-app-password");
-        UUID bobsMailbox = createMailbox(bob, "bob-app-password");
+        UUID alicesMailbox = connectMailbox(alice, "alice-app-password");
+        UUID bobsMailbox = connectMailbox(bob, "bob-app-password");
 
         JsonNode alicesList = json(getAs("/api/mailboxes", alice.token()).andExpect(status().isOk()));
         JsonNode bobsList = json(getAs("/api/mailboxes", bob.token()).andExpect(status().isOk()));
@@ -85,7 +85,7 @@ class CrossClientAccessTest extends AbstractApiIntegrationTest {
     @Test
     void appPasswordIsNeverReturned() throws Exception {
         TestClient alice = newClient();
-        UUID mailbox = createMailbox(alice, "very-secret-app-password");
+        UUID mailbox = connectMailbox(alice, "very-secret-app-password");
 
         String single = getAs("/api/mailboxes/" + mailbox, alice.token()).andReturn().getResponse().getContentAsString();
         String list = getAs("/api/mailboxes", alice.token()).andReturn().getResponse().getContentAsString();
@@ -95,13 +95,13 @@ class CrossClientAccessTest extends AbstractApiIntegrationTest {
     }
 
     @Test
-    void meReturnsTheTokensClient() throws Exception {
+    void currentClientIsTheTokensClient() throws Exception {
         TestClient alice = newClient();
 
-        JsonNode me = json(getAs("/api/me", alice.token()).andExpect(status().isOk()));
+        JsonNode current = json(getAs("/api/clients/current", alice.token()).andExpect(status().isOk()));
 
-        assertThat(me.get("id").stringValue()).isEqualTo(alice.id().toString());
-        assertThat(me.get("username").stringValue()).isEqualTo(alice.username());
+        assertThat(current.get("id").stringValue()).isEqualTo(alice.id().toString());
+        assertThat(current.get("username").stringValue()).isEqualTo(alice.username());
     }
 
     @Test

@@ -7,7 +7,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-import com.sievehub.classifier.domain.MailMessage;
+import com.sievehub.classifier.model.dto.CandidateMessage;
+import com.sievehub.classifier.model.dto.MailMessage;
 
 /**
  * Messages sent to the model in one request. Each message gets an opaque id ({@code m1}, {@code m2}, …)

@@ -4,6 +4,9 @@ import org.springframework.vault.VaultException;
 import org.springframework.vault.core.VaultTransitOperations;
 import org.springframework.vault.support.VaultTransitKeyConfiguration;
 
+import com.sievehub.isolation.exception.ClientCryptoException;
+import com.sievehub.isolation.model.ClientId;
+
 import lombok.RequiredArgsConstructor;
 
 /**

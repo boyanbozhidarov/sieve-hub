@@ -7,23 +7,23 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 
 import com.sievehub.classifier.config.ClassifierProperties;
-import com.sievehub.classifier.domain.Classification;
-import com.sievehub.classifier.domain.ClassificationOutcome;
-import com.sievehub.classifier.domain.ClassificationOutcome.Pending;
-import com.sievehub.classifier.domain.ClassificationOutcome.Skipped;
-import com.sievehub.classifier.domain.ClassificationProfile;
-import com.sievehub.classifier.domain.DecidedByEnum;
-import com.sievehub.classifier.domain.MailMessage;
-import com.sievehub.classifier.domain.MixedClientBatchException;
-import com.sievehub.classifier.domain.PendingReasonEnum;
-import com.sievehub.classifier.llm.BatchVerdict;
-import com.sievehub.classifier.llm.CandidateMessage;
+import com.sievehub.classifier.exception.InvalidModelOutputException;
+import com.sievehub.classifier.exception.MixedClientBatchException;
+import com.sievehub.classifier.exception.ModelCallException;
 import com.sievehub.classifier.llm.ClassificationBatch;
-import com.sievehub.classifier.llm.InvalidModelOutputException;
-import com.sievehub.classifier.llm.ItemVerdict;
 import com.sievehub.classifier.llm.LlmBatchClassifier;
-import com.sievehub.classifier.llm.ModelCallException;
 import com.sievehub.classifier.mapper.ClassificationMapper;
+import com.sievehub.classifier.model.dto.BatchVerdict;
+import com.sievehub.classifier.model.dto.CandidateMessage;
+import com.sievehub.classifier.model.dto.Classification;
+import com.sievehub.classifier.model.dto.ClassificationOutcome;
+import com.sievehub.classifier.model.dto.ClassificationOutcome.Pending;
+import com.sievehub.classifier.model.dto.ClassificationOutcome.Skipped;
+import com.sievehub.classifier.model.dto.ClassificationProfile;
+import com.sievehub.classifier.model.dto.ItemVerdict;
+import com.sievehub.classifier.model.dto.MailMessage;
+import com.sievehub.classifier.model.enums.DecidedByEnum;
+import com.sievehub.classifier.model.enums.PendingReasonEnum;
 import com.sievehub.classifier.rules.PreClassificationRule;
 import com.sievehub.classifier.rules.RuleDecision;
 
@@ -105,7 +105,7 @@ public class EmailClassificationService {
             if (itemVerdict == null) {
                 pending.add(new Pending(messageId, PendingReasonEnum.MISSING_VERDICT));
             } else {
-                classified.add(classificationMapper.toClassification(messageId, itemVerdict, DecidedByEnum.LOCAL_MODEL,
+                classified.add(classificationMapper.toClassification(messageId, itemVerdict, DecidedByEnum.MODEL,
                         properties.llm().model()));
             }
         }

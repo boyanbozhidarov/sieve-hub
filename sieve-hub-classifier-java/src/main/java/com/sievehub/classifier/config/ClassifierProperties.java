@@ -8,11 +8,12 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
 /**
- * @param batchSize      messages per model request; small local models miss rows in long lists
+ * @param batchSize      messages per model request; models miss rows in long lists
  * @param snippetChars   body characters sent up front with every message
  * @param bodyMaxChars   cap for one body returned by the read_body tool
  * @param maxToolCalls   read_body calls allowed per batch
@@ -29,9 +30,10 @@ public record ClassifierProperties(
         @Min(20) int maxReasonChars) {
 
     /**
-     * OpenAI-compatible endpoint of the local model (Strata).
+     * OpenAI-compatible model endpoint of Alibaba Cloud Model Studio (DashScope).
      *
-     * @param reasoningEffort sent as {@code reasoning_effort}: none, low, medium or high
+     * @param enableThinking  sent as {@code enable_thinking} when set; Qwen models on DashScope think
+     *                        unless it is {@code false}
      */
     public record Llm(
             @NotBlank String baseUrl,
@@ -39,6 +41,6 @@ public record ClassifierProperties(
             @NotBlank String model,
             @NotNull Duration timeout,
             @Min(0) int maxRetries,
-            @NotBlank String reasoningEffort) {
+            @Nullable Boolean enableThinking) {
     }
 }

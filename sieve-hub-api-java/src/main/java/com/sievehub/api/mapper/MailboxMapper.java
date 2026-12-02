@@ -1,4 +1,4 @@
-package com.sievehub.api.makpper;
+package com.sievehub.api.mapper;
 
 import java.time.Instant;
 import java.util.List;
@@ -8,18 +8,18 @@ import org.mapstruct.InjectionStrategy;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
-import com.sievehub.api.mailbox.CreateMailboxRequestDto;
-import com.sievehub.api.mailbox.Mailbox;
-import com.sievehub.api.mailbox.MailboxResponseDto;
+import com.sievehub.api.model.dto.mailbox.ConnectMailboxRequestDto;
+import com.sievehub.api.model.dto.mailbox.MailboxResponseDto;
+import com.sievehub.api.model.entity.MailboxEntity;
 
 @Mapper(componentModel = "spring", injectionStrategy = InjectionStrategy.CONSTRUCTOR)
 public interface MailboxMapper {
 
-    MailboxResponseDto toResponseDto(Mailbox mailbox);
+    MailboxResponseDto toResponseDto(MailboxEntity mailbox);
 
-    List<MailboxResponseDto> toResponseDtos(List<Mailbox> mailboxes);
+    List<MailboxResponseDto> toResponseDtos(List<MailboxEntity> mailboxes);
 
     /** The app password is not part of the mailbox; it is stored encrypted as a separate credential. */
     @Mapping(target = "provider", constant = "IMAP")
-    Mailbox toEntity(CreateMailboxRequestDto request, UUID id, UUID clientId, Instant createdAt);
+    MailboxEntity toEntity(ConnectMailboxRequestDto request, UUID id, UUID clientId, Instant createdAt);
 }

@@ -7,6 +7,8 @@ import org.springframework.orm.jpa.JpaTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import com.sievehub.isolation.model.ClientId;
+
 /**
  * Sets the PostgreSQL setting {@code app.client_id} at the start of every transaction, from
  * {@link ClientContext}. Row-level security policies compare {@code client_id} columns with it.

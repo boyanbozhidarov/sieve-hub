@@ -47,7 +47,7 @@ already be in your context; if it is not, **read it before tasks that touch othe
 shared contracts**. Do not inline or import it (e.g. Claude Code `@path`).
 
 ## Build, run & test
-- `mvn verify` needs Docker: `AbstractApiIntegrationTest` starts `postgres:18-alpine` and Vault in a
+- `mvn verify` needs Docker: `AbstractApiIntegrationTest` starts `postgres:18-alpine`, Vault and RabbitMQ in a
   static block (shared by all test classes) and copies the real
   `src/main/docker/postgres-init/01-api-roles.sh` via a module-relative host path — run Maven from
   this module's directory.
@@ -57,37 +57,43 @@ shared contracts**. Do not inline or import it (e.g. Claude Code `@path`).
   `SIEVE_JWT_SECRET`, `SIEVE_VAULT_TOKEN` (`application.yml`). The JWT secret must base64-decode to
   ≥ 32 bytes or startup fails (`config/SecurityConfiguration.java`).
 - Jackson 3 (`tools.jackson.*`, `JsonMapper`), not `com.fasterxml`.
+- Boot 4.2: RabbitTemplate needs `spring-boot-starter-rabbitmq`; `-amqp` is only the AMQP 1.0 client (`pom.xml`).
 
 ## Architecture & key flows
 - Request → `BearerTokenAuthenticationFilter` (HS256, issuer `sieve-hub-api`) → `ClientContextFilter`
   (added after it) wraps the chain in `ClientContext.runAs(ClientId.of(sub))` —
-  `config/SecurityConfiguration.java`, `auth/ClientContextFilter.java`.
-- Login is the only cross-client read: `auth/LoginLookupRepository.java` calls the `SECURITY DEFINER`
+  `config/SecurityConfiguration.java`, `security/ClientContextFilter.java`.
+- Login is the only cross-client read: `repository/LoginLookupRepository.java` calls the `SECURITY DEFINER`
   function `api.find_login` via `JdbcClient`, because the RLS-protected `client` table is unreadable
   without a context. Unknown users are verified against a dummy Argon2 hash (timing), usernames are
-  lowercased on register and login (`auth/LoginService.java`).
+  lowercased on register and login (`service/LoginService.java`).
 - Registration runs inside `runAs(newClientId)` (RLS only lets a client insert itself) and creates the
   Vault Transit key in the same transaction — a Vault failure rolls the row back; unique violation →
-  409 (`auth/RegistrationService.java`).
+  409 (`service/RegistrationService.java`).
 - Disabled registration removes the controller (`@ConditionalOnBooleanProperty`) → 404, not 401/403
-  (`auth/RegistrationController.java`, `common/GlobalExceptionHandler.java`).
+  (`controller/RegistrationController.java`, `exception/GlobalExceptionHandler.java`).
 
 ## Conventions & invariants
 - Two isolation layers: RLS **and** repository methods filtered by client id
-  (`findByIdAndClientId`, … in `mailbox/MailboxRepository.java`). Never use plain `findById` for
+  (`findByIdAndClientId`, … in `repository/MailboxRepository.java`). Never use plain `findById` for
   client data. A foreign row returns the same 404 body as a missing one (`CrossClientAccessTest`).
 - The client id comes only from the JWT `sub`, never from a request body
   (`clientIdInRequestBodyIsIgnored`).
-- Entities with app-assigned UUIDs must extend `common/NewAwareEntity.java`; otherwise Spring Data
+- Entities with app-assigned UUIDs must extend `model/entity/NewAwareEntity.java`; otherwise Spring Data
   calls `merge` (extra SELECT) instead of `persist`.
 - Every new migration (follow `db/migration/V1__clients_and_mailboxes.sql`): `ENABLE` + `FORCE` RLS,
   a `client_isolation` policy with both `USING` and `WITH CHECK`, `GRANT … TO ${app_role}` (Flyway
   placeholder from `application.yml`; tables are owned by the migrator, so no grant = no access),
   composite FK `(id, client_id)` for child tables. `ddl-auto: validate` → every entity change needs
   a migration.
-- DB roles (`src/main/docker/postgres-init/01-api-roles.sh`): `sieve_api_migrator` owns schema `api`,
-  runs Flyway, has `BYPASSRLS` only because `api.find_login` runs as it; `sieve_api_app` owns
-  nothing, no `BYPASSRLS`. The schema is created by this script (`create-schemas: false`), not Flyway.
+- DB roles (`src/main/docker/postgres-init/01-api-roles.sh`): `sieve_api_migrator` owns schemas `api`/`api_read`,
+  runs Flyway, has `BYPASSRLS` only for the definer functions; `sieve_api_app` owns nothing, no `BYPASSRLS`.
+  Schemas are created by this script (`create-schemas: false`), not Flyway. Read views are owned by
+  `sieve_api_read_owner` (no BYPASSRLS → RLS filters by the reader's `app.client_id`); readers get SELECT on views
+  only (`V3__api_read_views.sql`). New reader role → init script + Flyway placeholder + grant on the view.
+- Outbox: app role may only INSERT into `api.outbox`; the relay reads/marks via definer functions
+  `outbox_claim` (FOR UPDATE SKIP LOCKED) / `outbox_mark_published` in one `TransactionTemplate`
+  (`service/OutboxRelayService.java`). Enqueue via `OutboxService` inside the business tx (`MANDATORY`).
 - `ClientCrypto` is used for mailbox secrets (`vault:v1:` ciphertext); deleting a mailbox does not
   touch Vault and nothing here calls `destroyClientKey` yet.
 
@@ -95,3 +101,6 @@ shared contracts**. Do not inline or import it (e.g. Claude Code `@path`).
 - Raw JDBC in tests must run inside `transactionTemplate` within `ClientContext.runAs`, otherwise
   `app.client_id` is never set and RLS hides every row (`RowLevelSecurityTest`).
 - README mentions mounting the init script into a Postgres container, but no compose file exists yet.
+- AMQP tests (`MailboxEventsTest`): the relay runs on schedule in every test context, so a bound queue also gets
+  other tests' messages — filter by mailbox id. `AnonymousQueue` (auto-delete) vanishes after the first
+  `receive(timeout)`; RabbitMQ 4 rejects transient non-exclusive queues → use a durable queue and delete it.

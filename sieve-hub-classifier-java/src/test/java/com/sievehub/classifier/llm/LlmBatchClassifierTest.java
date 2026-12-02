@@ -1,28 +1,40 @@
 package com.sievehub.classifier.llm;
 
+import static com.sievehub.classifier.support.TestData.CLIENT_A;
 import static com.sievehub.classifier.support.TestData.CLOCK;
+import static com.sievehub.classifier.support.TestData.MAILBOX;
 import static com.sievehub.classifier.support.TestData.PROFILE;
 import static com.sievehub.classifier.support.TestData.message;
 import static com.sievehub.classifier.support.TestData.properties;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
 import com.sievehub.classifier.config.ClassifierProperties;
-import com.sievehub.classifier.domain.CategoryEnum;
-import com.sievehub.classifier.domain.PriorityEnum;
+import com.sievehub.classifier.exception.InvalidModelOutputException;
+import com.sievehub.classifier.exception.ModelCallException;
+import com.sievehub.classifier.model.dto.BatchVerdict;
+import com.sievehub.classifier.model.dto.CandidateMessage;
+import com.sievehub.classifier.model.dto.ItemVerdict;
+import com.sievehub.classifier.model.dto.MailMessage;
+import com.sievehub.classifier.model.dto.ThreadContext;
+import com.sievehub.classifier.model.enums.CategoryEnum;
+import com.sievehub.classifier.model.enums.FolderRoleEnum;
+import com.sievehub.classifier.model.enums.PriorityEnum;
 import com.sievehub.classifier.support.ScriptedChatModel;
 
-import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.request.ChatRequest;
+import dev.langchain4j.model.chat.request.ResponseFormatType;
 import tools.jackson.databind.json.JsonMapper;
 
+/** One scripted reply per model round trip, including the reply that ends the tool phase. */
 class LlmBatchClassifierTest {
 
     private static final String VALID_TWO = """
@@ -48,10 +60,14 @@ class LlmBatchClassifierTest {
 
         List<ChatRequest> requests = model.requests();
         assertThat(requests).hasSize(3);
-        assertThat(requests.get(0).toolSpecifications()).containsExactly(BatchBodyReader.SPECIFICATION);
+        assertThat(requests.get(0).toolSpecifications()).singleElement()
+                .satisfies(tool -> assertThat(tool.name()).isEqualTo(BatchBodyReader.TOOL_NAME));
         assertThat(requests.get(0).responseFormat()).isNull();
         assertThat(requests.get(2).toolSpecifications()).isNullOrEmpty();
-        assertThat(requests.get(2).responseFormat()).isEqualTo(LlmBatchClassifier.VERDICT_FORMAT);
+        assertThat(requests.get(2).responseFormat()).isNotNull();
+        assertThat(requests.get(2).responseFormat().type()).isEqualTo(ResponseFormatType.JSON);
+        assertThat(requests.get(2).responseFormat().jsonSchema().rootElement().toString())
+                .contains("ORDERS_AND_DELIVERIES", "NONE");
 
         List<ChatMessage> finalMessages = requests.get(2).messages();
         assertThat(finalMessages).anySatisfy(message -> assertThat(message)
@@ -59,7 +75,6 @@ class LlmBatchClassifierTest {
                         result -> assertThat(result.text()).contains("Body of a")));
         assertThat(finalMessages.getLast()).isInstanceOfSatisfying(UserMessage.class,
                 user -> assertThat(user.singleText()).contains("m1, m2"));
-        assertThat(finalMessages).noneMatch(message -> message instanceof AiMessage ai && "READY".equals(ai.text()));
     }
 
     @Test
@@ -70,7 +85,7 @@ class LlmBatchClassifierTest {
 
         assertThat(verdict.verdicts()).hasSize(2);
         ChatRequest retry = model.requests().get(2);
-        assertThat(retry.responseFormat()).isEqualTo(LlmBatchClassifier.VERDICT_FORMAT);
+        assertThat(retry.responseFormat()).isNotNull();
         assertThat(((UserMessage) retry.messages().getLast()).singleText())
                 .contains("the answer is not valid JSON");
     }
@@ -82,6 +97,7 @@ class LlmBatchClassifierTest {
         assertThatThrownBy(() -> classifier(5).classify(PROFILE, batch))
                 .isInstanceOf(InvalidModelOutputException.class)
                 .hasMessageContaining("unknown id");
+        assertThat(model.requests()).as("exactly one corrective retry").hasSize(3);
     }
 
     @Test
@@ -97,14 +113,52 @@ class LlmBatchClassifierTest {
     }
 
     @Test
-    void classify_endsToolPhaseWhenCallLimitIsReached() {
-        model.toolCalls("m1", "m2").text(VALID_TWO);
+    void classify_answersCallsOverTheLimitWithLimitReached() {
+        model.toolCalls("m1", "m2").toolCalls("m1").text("READY").text(VALID_TWO);
 
         BatchVerdict verdict = classifier(2).classify(PROFILE, batch);
 
         assertThat(verdict.verdicts()).hasSize(2);
-        assertThat(model.requests()).hasSize(2);
-        assertThat(model.requests().get(1).responseFormat()).isEqualTo(LlmBatchClassifier.VERDICT_FORMAT);
+        assertThat(toolResults(model.requests().get(2))).last().isEqualTo(BatchBodyReader.LIMIT_REACHED);
+    }
+
+    @Test
+    void classify_answersInventedToolsAndMalformedArgumentsWithoutFailing() {
+        model.rawToolCall("delete_mail", "{\"id\":\"m1\"}").rawToolCall("read_body", "not json")
+                .text("READY").text(VALID_TWO);
+
+        BatchVerdict verdict = classifier(5).classify(PROFILE, batch);
+
+        assertThat(verdict.verdicts()).hasSize(2);
+        assertThat(toolResults(model.requests().get(2)))
+                .containsExactly(BatchBodyReader.UNKNOWN_TOOL, BatchBodyReader.UNKNOWN_ID);
+    }
+
+    @Test
+    void classify_withoutToolCallsAllowed_skipsTheToolPhase() {
+        model.text(VALID_TWO);
+
+        BatchVerdict verdict = classifier(0).classify(PROFILE, batch);
+
+        assertThat(verdict.verdicts()).hasSize(2);
+        assertThat(model.requests()).singleElement()
+                .satisfies(request -> assertThat(request.toolSpecifications()).isNullOrEmpty());
+    }
+
+    @Test
+    void classify_doesNotTreatMailContentAsPromptTemplate() {
+        MailMessage templated = new MailMessage("t", CLIENT_A, MAILBOX, FolderRoleEnum.INBOX, "a@example.com",
+                "user@example.com", "Hello {{name}}", OffsetDateTime.parse("2026-11-26T10:00:00Z"),
+                "Body {{it}}", ThreadContext.NONE);
+        ClassificationBatch single = ClassificationBatch.of(List.of(new CandidateMessage(templated, List.of())));
+        model.text("READY").text("""
+                {"items":[{"id":"m1","category":"NOT_IMPORTANT","priority":"NONE","reason":"Greeting."}]}""");
+
+        classifier(5).classify(PROFILE, single);
+
+        assertThat(model.requests().getFirst().messages()).anySatisfy(message -> assertThat(message)
+                .isInstanceOfSatisfying(UserMessage.class,
+                        user -> assertThat(user.singleText()).contains("Hello {{name}}")));
     }
 
     @Test
@@ -114,10 +168,17 @@ class LlmBatchClassifierTest {
         assertThatThrownBy(() -> classifier(5).classify(PROFILE, batch)).isInstanceOf(ModelCallException.class);
     }
 
+    private static List<String> toolResults(ChatRequest request) {
+        return request.messages().stream()
+                .filter(ToolExecutionResultMessage.class::isInstance)
+                .map(message -> ((ToolExecutionResultMessage) message).text())
+                .toList();
+    }
+
     private LlmBatchClassifier classifier(int maxToolCalls) {
         ClassifierProperties properties = properties(20, maxToolCalls);
         PromptRenderer renderer = new PromptRenderer(jsonMapper, properties, CLOCK);
         return new LlmBatchClassifier(model, renderer, new BatchVerdictValidator(jsonMapper, properties),
-                jsonMapper, properties);
+                properties);
     }
 }

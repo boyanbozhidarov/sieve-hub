@@ -11,12 +11,12 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import com.sievehub.api.mailbox.MailboxRepository;
+import com.sievehub.api.repository.MailboxRepository;
 import com.sievehub.api.support.AbstractApiIntegrationTest;
 import com.sievehub.isolation.ClientContext;
 import com.sievehub.isolation.ClientCrypto;
-import com.sievehub.isolation.ClientCryptoException;
-import com.sievehub.isolation.ClientId;
+import com.sievehub.isolation.exception.ClientCryptoException;
+import com.sievehub.isolation.model.ClientId;
 
 /** Database and encryption layers of client isolation, below the HTTP layer. */
 class RowLevelSecurityTest extends AbstractApiIntegrationTest {
@@ -44,7 +44,7 @@ class RowLevelSecurityTest extends AbstractApiIntegrationTest {
     void rowsAreInvisibleWithoutOrWithAnotherClientContext() throws Exception {
         TestClient alice = newClient();
         TestClient bob = newClient();
-        UUID mailbox = createMailbox(alice, "pw");
+        UUID mailbox = connectMailbox(alice, "pw");
 
         assertThat(countMailboxes(mailbox)).isZero();
         assertThat(ClientContext.runAs(new ClientId(bob.id()), () -> countMailboxes(mailbox))).isZero();
@@ -76,7 +76,7 @@ class RowLevelSecurityTest extends AbstractApiIntegrationTest {
     void storedCredentialIsCiphertextOnlyItsOwnerCanDecrypt() throws Exception {
         TestClient alice = newClient();
         TestClient bob = newClient();
-        UUID mailbox = createMailbox(alice, "alice-app-password");
+        UUID mailbox = connectMailbox(alice, "alice-app-password");
 
         String ciphertext = ClientContext.runAs(new ClientId(alice.id()), () -> transactionTemplate.execute(status ->
                 jdbcTemplate.queryForObject("select secret_ciphertext from api.mailbox_credential where mailbox_id = ?",

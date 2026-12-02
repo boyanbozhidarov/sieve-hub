@@ -2,8 +2,8 @@ package com.sievehub.classifier.rules;
 
 import org.springframework.stereotype.Component;
 
-import com.sievehub.classifier.domain.MailMessage;
-import com.sievehub.classifier.domain.SkipReasonEnum;
+import com.sievehub.classifier.model.dto.MailMessage;
+import com.sievehub.classifier.model.enums.SkipReasonEnum;
 
 /** The user's own messages (e.g. their replies in a thread) are never classified. */
 @Component

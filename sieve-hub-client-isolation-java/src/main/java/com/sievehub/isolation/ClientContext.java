@@ -6,6 +6,9 @@ import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 
+import com.sievehub.isolation.exception.MissingClientContextException;
+import com.sievehub.isolation.model.ClientId;
+
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 

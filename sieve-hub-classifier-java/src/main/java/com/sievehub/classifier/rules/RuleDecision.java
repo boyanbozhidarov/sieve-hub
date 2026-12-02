@@ -2,7 +2,7 @@ package com.sievehub.classifier.rules;
 
 import java.util.Objects;
 
-import com.sievehub.classifier.domain.SkipReasonEnum;
+import com.sievehub.classifier.model.enums.SkipReasonEnum;
 
 /** What a {@link PreClassificationRule} decided about one message. */
 public sealed interface RuleDecision {
