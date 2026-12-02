@@ -69,7 +69,7 @@ shared contracts**. Do not inline or import it (e.g. Claude Code `@path`).
 - The manager replaces Boot's by bean name `transactionManager` + ordering before
   `org.springframework.boot.hibernate.autoconfigure.HibernateJpaAutoConfiguration` (Boot 4 package);
   there is no `@ConditionalOnMissingBean`, so a consumer-defined transaction manager clashes
-  (`ClientIsolationAutoConfiguration.java`).
+  (`config/ClientIsolationAutoConfiguration.java`).
 
 ## Conventions & invariants
 - `ClientContext` is a plain (non-inheritable) `ThreadLocal`: `@Async`, executors and newly started
@@ -79,7 +79,10 @@ shared contracts**. Do not inline or import it (e.g. Claude Code `@path`).
   (`<keyPrefix><uuid>`) depend on that format.
 - Crypto beans exist only when `sieve.isolation.vault.uri` is set; then `token`, `transit-mount`,
   `key-prefix` are `@NotBlank` with no defaults — README values are examples
-  (`ClientIsolationProperties.java`). Only token auth is built in; a custom `VaultOperations` bean wins.
+  (`config/ClientIsolationProperties.java`). Only token auth is built in; a custom `VaultOperations` bean wins.
+- `messaging/ClientMessageExecutor` is auto-configured only when the service defines a `MailboxOwnership` bean
+  (`@ConditionalOnBean`); it opens its own transaction, so call it outside any transaction. Idempotency is left
+  to the consumer's handler. Its test runs as superuser, so view RLS is tested in api (`ApiReadViewTest`).
 - `ClientCrypto.encrypt/decrypt` take no client argument by design — the key always comes from the
   current context. `createClientKey` must run before the first `encrypt`; `destroyClientKey` sets
   `deletion_allowed` and deletes the key (irreversible crypto-shredding) — `ClientCrypto.java`.

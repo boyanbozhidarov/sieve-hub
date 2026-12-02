@@ -7,6 +7,9 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 
+import com.sievehub.isolation.exception.MissingClientContextException;
+import com.sievehub.isolation.model.ClientId;
+
 class ClientContextTest {
 
     private static final ClientId A = new ClientId(UUID.randomUUID());

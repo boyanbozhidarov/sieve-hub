@@ -1,4 +1,4 @@
-package com.sievehub.isolation;
+package com.sievehub.isolation.config;
 
 import java.net.URI;
 

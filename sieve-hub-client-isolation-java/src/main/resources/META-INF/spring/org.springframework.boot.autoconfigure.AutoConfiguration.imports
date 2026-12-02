@@ -1,1 +1,1 @@
-com.sievehub.isolation.ClientIsolationAutoConfiguration
+com.sievehub.isolation.config.ClientIsolationAutoConfiguration

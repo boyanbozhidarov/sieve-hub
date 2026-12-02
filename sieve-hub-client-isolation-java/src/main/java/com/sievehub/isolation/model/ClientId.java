@@ -1,4 +1,4 @@
-package com.sievehub.isolation;
+package com.sievehub.isolation.model;
 
 import java.util.Objects;
 import java.util.UUID;

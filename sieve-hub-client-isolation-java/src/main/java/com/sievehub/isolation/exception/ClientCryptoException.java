@@ -1,4 +1,4 @@
-package com.sievehub.isolation;
+package com.sievehub.isolation.exception;
 
 /** Encryption or decryption with the client's key failed (also: ciphertext of another client). */
 public class ClientCryptoException extends RuntimeException {
