@@ -1,4 +1,4 @@
-package com.sievehub.classifier.llm;
+package com.sievehub.classifier.model.dto;
 
 import java.util.Map;
 import java.util.Set;

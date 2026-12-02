@@ -1,4 +1,4 @@
-package com.sievehub.classifier.domain;
+package com.sievehub.classifier.model.dto;
 
 import java.util.List;
 import java.util.Objects;

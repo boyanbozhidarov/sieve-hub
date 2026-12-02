@@ -1,10 +1,12 @@
 package com.sievehub.classifier.config;
 
 import java.time.Clock;
+import java.util.Map;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import dev.langchain4j.model.chat.Capability;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.openai.OpenAiChatModel;
 
@@ -15,18 +17,22 @@ public class ClassifierConfiguration {
     public ChatModel chatModel(ClassifierProperties properties) {
         ClassifierProperties.Llm llm = properties.llm();
         // Request/response logging stays off: both contain mail content.
-        return OpenAiChatModel.builder()
+        OpenAiChatModel.OpenAiChatModelBuilder builder = OpenAiChatModel.builder()
                 .baseUrl(llm.baseUrl())
                 .apiKey(llm.apiKey())
                 .modelName(llm.model())
                 .temperature(0.0)
-                .reasoningEffort(llm.reasoningEffort())
+                // Lets AI Services force typed answers into a strict JSON schema (response_format).
+                .supportedCapabilities(Capability.RESPONSE_FORMAT_JSON_SCHEMA)
                 .strictJsonSchema(true)
                 .timeout(llm.timeout())
                 .maxRetries(llm.maxRetries())
                 .logRequests(false)
-                .logResponses(false)
-                .build();
+                .logResponses(false);
+        if (llm.enableThinking() != null) {
+            builder.customParameters(Map.of("enable_thinking", llm.enableThinking()));
+        }
+        return builder.build();
     }
 
     @Bean

@@ -2,7 +2,7 @@ package com.sievehub.classifier.rules;
 
 import org.springframework.stereotype.Component;
 
-import com.sievehub.classifier.domain.MailMessage;
+import com.sievehub.classifier.model.dto.MailMessage;
 
 /** A new message in a conversation that was already judged important gets that verdict as context. */
 @Component

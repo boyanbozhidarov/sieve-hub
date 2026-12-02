@@ -1,6 +1,6 @@
 package com.sievehub.classifier.rules;
 
-import com.sievehub.classifier.domain.MailMessage;
+import com.sievehub.classifier.model.dto.MailMessage;
 
 /**
  * Deterministic rule applied to every message before the model sees it.

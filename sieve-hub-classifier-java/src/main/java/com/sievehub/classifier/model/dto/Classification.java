@@ -1,6 +1,10 @@
-package com.sievehub.classifier.domain;
+package com.sievehub.classifier.model.dto;
 
 import java.util.Objects;
+
+import com.sievehub.classifier.model.enums.CategoryEnum;
+import com.sievehub.classifier.model.enums.DecidedByEnum;
+import com.sievehub.classifier.model.enums.PriorityEnum;
 
 /**
  * Final verdict for one message.

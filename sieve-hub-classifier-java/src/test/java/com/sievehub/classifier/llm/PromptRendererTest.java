@@ -10,10 +10,11 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-import com.sievehub.classifier.domain.ClassificationProfile;
-import com.sievehub.classifier.domain.FolderRoleEnum;
-import com.sievehub.classifier.domain.MailMessage;
-import com.sievehub.classifier.domain.ThreadContext;
+import com.sievehub.classifier.model.dto.CandidateMessage;
+import com.sievehub.classifier.model.dto.ClassificationProfile;
+import com.sievehub.classifier.model.dto.MailMessage;
+import com.sievehub.classifier.model.dto.ThreadContext;
+import com.sievehub.classifier.model.enums.FolderRoleEnum;
 import com.sievehub.classifier.support.TestData;
 
 import tools.jackson.databind.JsonNode;

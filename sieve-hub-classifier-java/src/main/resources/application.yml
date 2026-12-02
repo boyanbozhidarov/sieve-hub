@@ -1,18 +1,21 @@
 spring:
   application:
     name: sieve-hub-classifier
+  config:
+    # Local secrets (gitignored, see ../.env.example); real environment variables win.
+    import: optional:file:../.env[.properties]
 
 sieve:
   classifier:
     llm:
-      # Local Strata container (OpenAI-compatible). The first request after another model was
-      # loaded can take about a minute.
-      base-url: ${SIEVE_LLM_BASE_URL:http://127.0.0.1:8080/v1}
+      # Alibaba Cloud Model Studio (DashScope), Singapore region, OpenAI-compatible.
+      base-url: ${SIEVE_LLM_BASE_URL:https://dashscope-intl.aliyuncs.com/compatible-mode/v1}
       api-key: ${SIEVE_LLM_API_KEY}
-      model: ${SIEVE_LLM_MODEL:qwen3.8-flash-next-unsloth-ud-iq4_xs}
-      timeout: ${SIEVE_LLM_TIMEOUT:15m}
+      model: ${SIEVE_LLM_MODEL:qwen3.8-flash}
+      timeout: ${SIEVE_LLM_TIMEOUT:2m}
       max-retries: 2
-      reasoning-effort: medium
+      # Empty = not sent.
+      enable-thinking: ${SIEVE_LLM_ENABLE_THINKING:false}
     batch-size: 20
     snippet-chars: 400
     body-max-chars: 6000

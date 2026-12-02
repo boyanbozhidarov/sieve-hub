@@ -1,4 +1,4 @@
-package com.sievehub.classifier.domain;
+package com.sievehub.classifier.model.enums;
 
 /** Provider-independent role of the folder a message was found in. */
 public enum FolderRoleEnum {

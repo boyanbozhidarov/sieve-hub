@@ -1,4 +1,4 @@
-package com.sievehub.classifier.llm;
+package com.sievehub.classifier.exception;
 
 /** The model provider could not be reached or answered with an error. */
 public class ModelCallException extends RuntimeException {

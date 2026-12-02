@@ -9,10 +9,10 @@ import java.util.List;
 import java.util.UUID;
 
 import com.sievehub.classifier.config.ClassifierProperties;
-import com.sievehub.classifier.domain.ClassificationProfile;
-import com.sievehub.classifier.domain.FolderRoleEnum;
-import com.sievehub.classifier.domain.MailMessage;
-import com.sievehub.classifier.domain.ThreadContext;
+import com.sievehub.classifier.model.dto.ClassificationProfile;
+import com.sievehub.classifier.model.dto.MailMessage;
+import com.sievehub.classifier.model.dto.ThreadContext;
+import com.sievehub.classifier.model.enums.FolderRoleEnum;
 
 public final class TestData {
 
@@ -29,7 +29,7 @@ public final class TestData {
     public static ClassifierProperties properties(int batchSize, int maxToolCalls) {
         return new ClassifierProperties(
                 new ClassifierProperties.Llm("http://localhost:1/v1", "key", "test-model",
-                        Duration.ofSeconds(5), 0, "low"),
+                        Duration.ofSeconds(5), 0, false),
                 batchSize, 50, 200, maxToolCalls, 120);
     }
 

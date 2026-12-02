@@ -1,6 +1,9 @@
-package com.sievehub.classifier.domain;
+package com.sievehub.classifier.model.dto;
 
 import java.util.List;
+
+import com.sievehub.classifier.model.enums.PendingReasonEnum;
+import com.sievehub.classifier.model.enums.SkipReasonEnum;
 
 /**
  * Result of classifying a set of messages. Every input message appears in exactly one list.

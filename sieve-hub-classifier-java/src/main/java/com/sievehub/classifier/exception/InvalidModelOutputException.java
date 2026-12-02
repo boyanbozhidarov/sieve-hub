@@ -1,4 +1,4 @@
-package com.sievehub.classifier.llm;
+package com.sievehub.classifier.exception;
 
 import java.util.List;
 

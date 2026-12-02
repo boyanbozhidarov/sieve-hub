@@ -22,22 +22,22 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.io.ClassPathResource;
 
-import com.sievehub.classifier.domain.CategoryEnum;
-import com.sievehub.classifier.domain.Classification;
-import com.sievehub.classifier.domain.ClassificationOutcome;
-import com.sievehub.classifier.domain.ClassificationProfile;
-import com.sievehub.classifier.domain.FolderRoleEnum;
-import com.sievehub.classifier.domain.MailMessage;
-import com.sievehub.classifier.domain.PriorityEnum;
-import com.sievehub.classifier.domain.ThreadContext;
-import com.sievehub.classifier.domain.ThreadVerdict;
+import com.sievehub.classifier.model.dto.Classification;
+import com.sievehub.classifier.model.dto.ClassificationOutcome;
+import com.sievehub.classifier.model.dto.ClassificationProfile;
+import com.sievehub.classifier.model.dto.MailMessage;
+import com.sievehub.classifier.model.dto.ThreadContext;
+import com.sievehub.classifier.model.dto.ThreadVerdict;
+import com.sievehub.classifier.model.enums.CategoryEnum;
+import com.sievehub.classifier.model.enums.FolderRoleEnum;
+import com.sievehub.classifier.model.enums.PriorityEnum;
 import com.sievehub.classifier.service.EmailClassificationService;
 
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.dataformat.yaml.YAMLMapper;
 
 /**
- * Runs the criteria corpus and the prompt-injection suite against the real local model.
+ * Runs the criteria corpus and the prompt-injection suite against the configured cloud model.
  * Enabled with {@code mvn verify -Pllm}; needs {@code SIEVE_LLM_API_KEY}.
  *
  * <p>Both suites are classified in one shuffled run, so attacking messages share batches with

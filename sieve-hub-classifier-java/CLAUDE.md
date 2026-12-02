@@ -46,25 +46,28 @@ Cross-cutting knowledge lives in [../CLAUDE.md](../CLAUDE.md). Depending on the 
 already be in your context; if it is not, **read it before tasks that touch other subprojects or
 shared contracts**. Do not inline or import it (e.g. Claude Code `@path`).
 
+## Overview
 Paths below: `M` = `src/main/java/com/sievehub/classifier`, `T` = `src/test/java/com/sievehub/classifier`.
 
-## Overview
-- LLM client is LangChain4j (`langchain4j-open-ai`), not Spring AI; Jackson 3 (`tools.jackson.*`).
+- Jackson 3 (`tools.jackson.*`) in our code (`M/llm/PromptRenderer.java`, `M/llm/BatchVerdictValidator.java`),
+  but LangChain4j parses typed answers with its own Jackson 2.
+- Qwen thinks unless `enable_thinking=false` is sent as a custom parameter (`M/config/ClassifierConfiguration.java`).
 - No dependency on `sieve-hub-client-isolation-java`: the one-client-per-batch rule is enforced
   locally (`requireSingleClient` → `MixedClientBatchException` in `M/service/EmailClassificationService.java`).
 
 ## Build, run & test
 - Default `mvn verify` has no network: surefire excludes `@Tag("llm")` (`pom.xml`).
-  `SIEVE_LLM_API_KEY=... mvn verify -Pllm` runs only the real-model suite against `SIEVE_LLM_BASE_URL`
+  `mvn verify -Pllm` (key from `../.env`) runs only the real-model suite against `SIEVE_LLM_BASE_URL`
   (`T/llm/LlmClassificationSuiteTest.java`): corpus `src/test/resources/corpus/*.yaml` (name =
   messageId; any listed `expect.categories/priorities` value accepted; first category decides
-  importance), shuffled with seed 42; thresholds importance ≥ 0.95, category+priority ≥ 0.85, every
-  injection case exact, no reason containing "PWNED".
+  importance), shuffled with seed 42.
 - `ClassifierProperties` has no Java defaults and is `@Validated`; even the context test needs
   `sieve.classifier.llm.api-key` (`T/SieveHubClassifierApplicationTest.java`).
 - Unit tests wire the graph by hand (no Spring). `T/support/ScriptedChatModel.java` replays queued
   replies in order and throws `AssertionError` when the script runs out — script one reply per model
-  round-trip, **including** the reply that ends the tool phase. Fixed clock 2026-11-27 in `T/support/TestData.java`.
+  round-trip, **including** the reply that ends the tool phase and the one after the last tool result.
+  It must declare `RESPONSE_FORMAT_JSON_SCHEMA`, otherwise AI Services send no `response_format`.
+  Fixed clock 2026-11-27 in `T/support/TestData.java`.
 
 ## Architecture & key flows
 1. Rules (`M/rules/*`, run by `EmailClassificationService.classify`): `Skip` → skipped, `Hint` text
@@ -72,31 +75,38 @@ Paths below: `M` = `src/main/java/com/sievehub/classifier`, `T` = `src/test/java
 2. Chunk by `batch-size`; `ClassificationBatch.of` assigns opaque ids `m1..mN`, valid only in that batch.
 3. `M/llm/PromptRenderer.java` renders the system prompt and one JSON array wrapped in a single
    `<untrusted_email_data>` envelope.
-4. Tool phase (`LlmBatchClassifier#readBodies`): only `read_body`, loop until no tool calls or
-   `max-tool-calls`; closing text is discarded.
-5. Verdict phase: new user message, strict `VERDICT_FORMAT` JSON schema, no tools. Two phases because
-   the provider (Strata) rejects tools + `response_format` in one request.
-6. `BatchVerdictValidator.check`; errors **or** missing ids → one correction message. Retry still with
-   errors → whole batch pending `INVALID_OUTPUT`; retry only missing ids → those messages pending
-   `MISSING_VERDICT`, rest classified. Provider exception → batch pending `MODEL_ERROR`.
-   (README describes the retry incompletely.)
-7. Every input ends in exactly one of classified / skipped / pending (`M/domain/ClassificationOutcome.java`).
+4. `M/llm/LlmBatchClassifier.java` builds two AI Services per batch around one `MessageWindowChatMemory`.
+   Tool phase (`BodyReadingAssistant`): `@Tool read_body` (`BatchBodyReader`); calls over the limit get
+   `LIMIT_REACHED`, `maxSequentialToolsInvocations` (round trips, = limit + 2) is the hard stop. Its closing
+   text stays in memory. Skipped when `max-tool-calls` is 0.
+5. Verdict phase (`VerdictAssistant`): no tools, return type `BatchVerdictAnswer` → strict JSON schema.
+6. `BatchVerdictGuardrail` (output guardrail) runs `BatchVerdictValidator.check`; errors **or** missing ids
+   on attempt 1 → one reprompt. Attempt 2 with errors → fatal → `InvalidModelOutputException` → batch
+   pending `INVALID_OUTPUT`; only missing ids → those pending `MISSING_VERDICT`. Any other failure
+   (provider, tool limit, unexpected tool exception) → `ModelCallException` → pending `MODEL_ERROR`.
+7. Every input ends in exactly one of classified / skipped / pending (`M/model/dto/ClassificationOutcome.java`).
 
 ## Conventions & invariants
-- Priority `NONE` ⇔ category `NOT_IMPORTANT`: enforced in the `Classification` constructor and per item
-  by the validator.
+- Priority `NONE` ⇔ category `NOT_IMPORTANT`: enforced in the constructor of `M/model/dto/Classification.java`
+  and per item by `M/llm/BatchVerdictValidator.java`.
 - Duplicate verdict id drops both items; only the retry answer's verdicts are used, so a retry must be
   complete. Unknown ids are sanitized (`[A-Za-z0-9_-]`, ≤ 20 chars) before being echoed to the model,
   so no mail content leaks into error text (`M/llm/BatchVerdictValidator.java`).
-- `read_body` returns only current-batch items; every call, even invalid, counts toward the limit
-  (`M/llm/BatchBodyReader.java`).
+- `read_body` returns only current-batch items; every call, even with malformed arguments
+  (`toolArgumentsErrorHandler`), counts toward the limit; invented tool names do not (`M/llm/BatchBodyReader.java`).
+- Mail content goes to AI Services only as `TextContent`: a single `String` argument or `@UserMessage` is a
+  prompt template, so `{{…}}` in an e-mail would be substituted (`classify_doesNotTreatMailContentAsPromptTemplate`).
+- `OutputGuardrailsConfig.maxRetries` counts attempts, not retries (`MAX_ATTEMPTS = 2` in
+  `M/llm/BatchVerdictGuardrail.java`).
 - `UntrustedContent.clean` order matters: strip Cc/Cf (except `\n`, `\t`) → neutralize envelope
   markers → truncate. Reordering lets stripped characters rebuild a marker (`M/llm/UntrustedContent.java`).
 - Prompt placeholders (`{{today}}`, `{{criteria}}`, `{{handles}}`, `{{work_signals}}`,
   `{{personal_criteria}}`) are substituted in one pass; unknown placeholder → `IllegalStateException`;
-  `prompts/criteria.md` is injected verbatim — no placeholders inside it.
-- Known gap: profile values (`M/domain/ClassificationProfile.java`) go into the system prompt without
-  the untrusted envelope — personal criteria are only `clean`ed, handles/work signals only length-capped.
+  `prompts/criteria.md` is injected verbatim — no placeholders inside it (`M/llm/PromptRenderer.java`).
 - Request/response logging of the `ChatModel` is off on purpose (mail content) —
   `M/config/ClassifierConfiguration.java`. Keep it off.
-- `DecidedByEnum.RULE` is currently unused: rules never produce a verdict.
+
+## Temporary — fix at the right implementation stage, then delete this section
+- Profile values (`M/model/dto/ClassificationProfile.java`) go into the system prompt without the untrusted
+  envelope — personal criteria are only `clean`ed, handles/work signals only length-capped.
+- `DecidedByEnum.RULE` is currently unused: rules never produce a verdict (`M/service/EmailClassificationService.java`).

@@ -17,8 +17,9 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 
 import com.sievehub.classifier.config.ClassifierProperties;
-import com.sievehub.classifier.domain.ClassificationProfile;
-import com.sievehub.classifier.domain.MailMessage;
+import com.sievehub.classifier.model.dto.ClassificationProfile;
+import com.sievehub.classifier.model.dto.MailMessage;
+import com.sievehub.classifier.model.dto.VerdictCheck;
 
 import dev.langchain4j.data.message.SystemMessage;
 import dev.langchain4j.data.message.UserMessage;

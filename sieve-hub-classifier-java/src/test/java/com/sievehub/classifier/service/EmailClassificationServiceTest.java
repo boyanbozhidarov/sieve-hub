@@ -23,25 +23,25 @@ import org.junit.jupiter.api.Test;
 import org.mapstruct.factory.Mappers;
 import org.mockito.ArgumentCaptor;
 
-import com.sievehub.classifier.domain.CategoryEnum;
-import com.sievehub.classifier.domain.ClassificationOutcome;
-import com.sievehub.classifier.domain.ClassificationOutcome.Pending;
-import com.sievehub.classifier.domain.ClassificationOutcome.Skipped;
-import com.sievehub.classifier.domain.DecidedByEnum;
-import com.sievehub.classifier.domain.MailMessage;
-import com.sievehub.classifier.domain.MixedClientBatchException;
-import com.sievehub.classifier.domain.PendingReasonEnum;
-import com.sievehub.classifier.domain.PriorityEnum;
-import com.sievehub.classifier.domain.SkipReasonEnum;
-import com.sievehub.classifier.domain.ThreadContext;
-import com.sievehub.classifier.domain.ThreadVerdict;
-import com.sievehub.classifier.llm.BatchVerdict;
+import com.sievehub.classifier.exception.InvalidModelOutputException;
+import com.sievehub.classifier.exception.MixedClientBatchException;
+import com.sievehub.classifier.exception.ModelCallException;
 import com.sievehub.classifier.llm.ClassificationBatch;
-import com.sievehub.classifier.llm.InvalidModelOutputException;
-import com.sievehub.classifier.llm.ItemVerdict;
 import com.sievehub.classifier.llm.LlmBatchClassifier;
-import com.sievehub.classifier.llm.ModelCallException;
 import com.sievehub.classifier.mapper.ClassificationMapper;
+import com.sievehub.classifier.model.dto.BatchVerdict;
+import com.sievehub.classifier.model.dto.ClassificationOutcome;
+import com.sievehub.classifier.model.dto.ClassificationOutcome.Pending;
+import com.sievehub.classifier.model.dto.ClassificationOutcome.Skipped;
+import com.sievehub.classifier.model.dto.ItemVerdict;
+import com.sievehub.classifier.model.dto.MailMessage;
+import com.sievehub.classifier.model.dto.ThreadContext;
+import com.sievehub.classifier.model.dto.ThreadVerdict;
+import com.sievehub.classifier.model.enums.CategoryEnum;
+import com.sievehub.classifier.model.enums.DecidedByEnum;
+import com.sievehub.classifier.model.enums.PendingReasonEnum;
+import com.sievehub.classifier.model.enums.PriorityEnum;
+import com.sievehub.classifier.model.enums.SkipReasonEnum;
 import com.sievehub.classifier.rules.ImportantThreadHintRule;
 import com.sievehub.classifier.rules.OwnMessageRule;
 
@@ -74,7 +74,7 @@ class EmailClassificationServiceTest {
         verify(batchClassifier, org.mockito.Mockito.times(3)).classify(eq(PROFILE), batches.capture());
         assertThat(batches.getAllValues()).extracting(ClassificationBatch::size).containsExactly(2, 2, 1);
         assertThat(outcome.classified()).extracting(c -> c.messageId()).containsExactly("a", "b", "c", "d", "e");
-        assertThat(outcome.classified().getFirst().decidedBy()).isEqualTo(DecidedByEnum.LOCAL_MODEL);
+        assertThat(outcome.classified().getFirst().decidedBy()).isEqualTo(DecidedByEnum.MODEL);
         assertThat(outcome.classified().getFirst().model()).isEqualTo("test-model");
     }
 

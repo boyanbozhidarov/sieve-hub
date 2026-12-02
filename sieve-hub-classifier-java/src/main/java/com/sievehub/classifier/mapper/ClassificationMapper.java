@@ -3,9 +3,9 @@ package com.sievehub.classifier.mapper;
 import org.mapstruct.InjectionStrategy;
 import org.mapstruct.Mapper;
 
-import com.sievehub.classifier.domain.Classification;
-import com.sievehub.classifier.domain.DecidedByEnum;
-import com.sievehub.classifier.llm.ItemVerdict;
+import com.sievehub.classifier.model.dto.Classification;
+import com.sievehub.classifier.model.dto.ItemVerdict;
+import com.sievehub.classifier.model.enums.DecidedByEnum;
 
 @Mapper(componentModel = "spring", injectionStrategy = InjectionStrategy.CONSTRUCTOR)
 public interface ClassificationMapper {

@@ -1,4 +1,4 @@
-package com.sievehub.classifier.domain;
+package com.sievehub.classifier.exception;
 
 /** Thrown when messages of more than one client are passed for classification together. */
 public class MixedClientBatchException extends RuntimeException {

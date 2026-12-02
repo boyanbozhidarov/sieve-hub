@@ -12,9 +12,11 @@ import java.util.Set;
 import org.springframework.stereotype.Component;
 
 import com.sievehub.classifier.config.ClassifierProperties;
-import com.sievehub.classifier.domain.CategoryEnum;
-import com.sievehub.classifier.domain.Classification;
-import com.sievehub.classifier.domain.PriorityEnum;
+import com.sievehub.classifier.model.dto.Classification;
+import com.sievehub.classifier.model.dto.ItemVerdict;
+import com.sievehub.classifier.model.dto.VerdictCheck;
+import com.sievehub.classifier.model.enums.CategoryEnum;
+import com.sievehub.classifier.model.enums.PriorityEnum;
 
 import lombok.RequiredArgsConstructor;
 import tools.jackson.core.JacksonException;

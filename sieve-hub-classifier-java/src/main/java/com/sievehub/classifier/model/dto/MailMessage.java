@@ -1,8 +1,10 @@
-package com.sievehub.classifier.domain;
+package com.sievehub.classifier.model.dto;
 
 import java.time.OffsetDateTime;
 import java.util.Objects;
 import java.util.UUID;
+
+import com.sievehub.classifier.model.enums.FolderRoleEnum;
 
 /**
  * A received message, already decrypted and converted to plain text.

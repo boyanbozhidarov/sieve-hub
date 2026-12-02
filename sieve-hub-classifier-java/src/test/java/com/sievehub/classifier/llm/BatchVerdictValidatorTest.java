@@ -8,8 +8,11 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-import com.sievehub.classifier.domain.CategoryEnum;
-import com.sievehub.classifier.domain.PriorityEnum;
+import com.sievehub.classifier.model.dto.CandidateMessage;
+import com.sievehub.classifier.model.dto.ItemVerdict;
+import com.sievehub.classifier.model.dto.VerdictCheck;
+import com.sievehub.classifier.model.enums.CategoryEnum;
+import com.sievehub.classifier.model.enums.PriorityEnum;
 
 import tools.jackson.databind.json.JsonMapper;
 

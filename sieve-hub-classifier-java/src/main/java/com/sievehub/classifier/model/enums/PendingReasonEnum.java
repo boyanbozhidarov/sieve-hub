@@ -1,4 +1,4 @@
-package com.sievehub.classifier.domain;
+package com.sievehub.classifier.model.enums;
 
 public enum PendingReasonEnum {
     /** The model call failed (timeout, connection, provider error). */
