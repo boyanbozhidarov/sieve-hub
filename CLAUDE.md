@@ -50,30 +50,31 @@ defeats the network.
 
 | Path | Guide | Read when |
 |---|---|---|
-| `sieve-hub-client-isolation-java/` | [CLAUDE.md](sieve-hub-client-isolation-java/CLAUDE.md) | `app.client_id` / RLS setting, `ClientContext.runAs` / thread propagation, transaction manager, Vault Transit / `ClientCrypto`, `sieve.isolation.*` properties |
-| `sieve-hub-api-java/` | [CLAUDE.md](sieve-hub-api-java/CLAUDE.md) | JWT / login / registration, REST endpoints, Flyway migrations / new tables, DB roles, Testcontainers tests |
+| `sieve-hub-client-isolation-java/` | [CLAUDE.md](sieve-hub-client-isolation-java/CLAUDE.md) | `app.client_id` / RLS setting, `ClientContext.runAs` / thread propagation, transaction manager, Vault Transit / `ClientCrypto`, message consumers / `ClientMessageExecutor`, `sieve.isolation.*` properties |
+| `sieve-hub-api-java/` | [CLAUDE.md](sieve-hub-api-java/CLAUDE.md) | JWT / login / registration, REST endpoints, Flyway migrations / new tables, DB roles, outbox / RabbitMQ publishing, `api_read` views, Testcontainers tests |
 | `sieve-hub-classifier-java/` | [CLAUDE.md](sieve-hub-classifier-java/CLAUDE.md) | LangChain4j / LLM prompts, prompt injection / untrusted content, `read_body` / verdict validation, `-Pllm` corpus suite |
 
-## Overview
-- Design source of truth: `../PROJECT_PLAN.md` (§1.9); contracts/ingestion/notification dirs are empty placeholders.
-
 ## Build, run & test
-- No aggregator pom: modules build alone. api pins client-isolation (`sieve-hub-client-isolation.version`
-  in its `pom.xml`) → `mvn install` in `sieve-hub-client-isolation-java` first and after each change.
+- No aggregator pom: `mvn install` contracts → client-isolation → then api, after every lib change.
+- Secrets: gitignored root `.env` (names in `.env.example`); only classifier reads it (`spring.config.import`).
 
 ## Architecture & key flows
-- Tenant isolation: JWT `sub` → `ClientContextFilter` (api) → `ClientContext` ThreadLocal →
-  `ClientScopedJpaTransactionManager` (isolation) `set_config('app.client_id', …, true)` at tx begin
-  → RLS policies in api `db/migration/V1__clients_and_mailboxes.sql`.
-- Planned (§2.10): ingestion stores encrypted mail + ids-only events; classifier decrypts, checks mailbox owner.
+- Design source of truth: `PROJECT_PLAN.md` (§1.9, §1.10); mailbox-reader/notification dirs are empty placeholders.
+- Tenant isolation: JWT `sub` → api `ClientContextFilter` → `ClientContext` → isolation `ClientScopedJpaTransactionManager`
+  `set_config('app.client_id', …, true)` at tx begin → RLS policies (api `db/migration/V1__clients_and_mailboxes.sql`).
+- Messaging: api `MailboxService` → `api.outbox` (same tx) → `OutboxRelayService` → `sieve.api`, key = contracts
+  `MessageTypeEnum.routingKey()`; consumers use isolation `ClientMessageExecutor` (none yet, no queues/DLQ declared).
 
 ## Conventions & invariants
-- Every client table: `client_id`, RLS with `FORCE`, app role that owns nothing and has no `BYPASSRLS`,
-  migrations by a separate role; one schema per service; foreign resources → 404 like missing ones
-  (plan §2.10, `01-api-roles.sh`). Module dirs end in `-java`.
-- MapStruct mappers go in each module's `mapper/` package; processor order lombok → `lombok-mapstruct-binding` → mapstruct (`pom.xml`).
+- Every client table: `client_id`, RLS `FORCE`, app role owning nothing without `BYPASSRLS`, separate migration
+  role; one schema per service; foreign resources → 404 like missing ones (plan §2.10, `01-api-roles.sh`).
+- Layered packages (as customer-portal): `controller service repository mapper exception model/{dto/<feature>,entity,enums}`, `*Entity`.
+- Tickets: YouTrack `SH` (public board linked in `README.md`); commit subject `SH-<n> …`, branch
+  `task/SH-<n>-<slug>` (epic key if the PR covers the whole epic); state: In Review = PR open, Done = merged.
 
 ## Gotchas
-Plan vs code: envelope encryption planned, code uses a per-client Vault Transit key directly
-(`ClientCrypto.java`); §4 "open" Maven/Vault already chosen; `SET LOCAL` in plan = `set_config(..., true)`
-in code; isolation-lib propagation, client-scoped Redis keys, mailbox-ownership check not built yet.
+Plan vs code: per-client Vault Transit key, not envelope encryption (`ClientCrypto.java`); §4 Maven/Vault chosen;
+`SET LOCAL` = `set_config(..., true)`; no Redis yet; read views owner-rights, not `security_invoker` (api `V3__*.sql`).
+
+## Temporary — fix at the right implementation stage, then delete this section
+- `sieve_mailbox_reader_app` (api `postgres-init/01-api-roles.sh`, `mailbox_reader_role` in api `application.yml`): move to mailbox-reader's init.

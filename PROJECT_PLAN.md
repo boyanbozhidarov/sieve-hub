@@ -15,7 +15,7 @@ One installation serves **many clients at the same time**. A client is one user 
 | Area | Technology | Notes |
 |---|---|---|
 | Language | **Java 21** | Virtual threads let thousands of long-lived IMAP IDLE connections run cheaply, without reactive code. |
-| Framework | **Spring Boot** (microservices) | Four services (api, ingestion, classifier, notification) and two shared libraries. See 1.9. |
+| Framework | **Spring Boot** (microservices) | Four services (api, mailbox-reader, classifier, notification) and two shared libraries. See 1.9. |
 | Build | Maven or Gradle | *Open decision.* |
 
 ### 1.2 AI / LLM
@@ -26,7 +26,7 @@ One installation serves **many clients at the same time**. A client is one user 
 | Classification | LangChain4j **AI Services** | A typed interface such as `EmailClassifier.classify(email)` returns `Importance`, `Category` and `Reason`. Structured output is enforced with a JSON schema. |
 | Input/output validation | LangChain4j **Guardrails** | Filters and validates what goes into the model and what comes out. Part of the prompt-injection defense. |
 | On-demand body reading | LangChain4j `@Tool` (`readBody`) | The model gets only headers and a snippet, and opens the full body only when it needs it (as `mail-watch` does). The tool is read-only. |
-| Models | **Ollama** (local) + a cloud LLM | One unified API, so models can be swapped without code changes. This makes the model cascade easy. The cloud provider is an *open decision*. |
+| Models | Cloud LLM: **Alibaba Cloud Model Studio** (DashScope, OpenAI-compatible API), `qwen3.8-flash` | One unified API, so models can be swapped without code changes. A local model is not planned for now. |
 | Embeddings | LangChain4j embedding models | Used for the semantic cache. |
 | Vector store | **Redis** vector store (PGVector as an alternative) | Supports the semantic cache. |
 
@@ -43,7 +43,7 @@ One installation serves **many clients at the same time**. A client is one user 
 
 | Area | Technology | Notes |
 |---|---|---|
-| Message broker | **RabbitMQ** or **Kafka** (through Spring) | *Open decision.* Sits between ingestion and classification, with a dead-letter queue. Events carry ids only, never mail content (2.10). |
+| Message broker | **RabbitMQ** (Spring AMQP), quorum queues | The only channel between services: commands and events, with retry queues and a dead-letter queue. Messages carry ids only, never mail content or secrets (see 1.10 and 2.10). |
 | Database | **PostgreSQL** | Row-level security for client isolation (2.10). Migrations with Flyway or Liquibase. |
 | Cache | **Redis** (Spring Data Redis) | Classification cache, semantic cache, rate-limit counters. |
 | Distributed locks | **Redisson** | Deduplication, so two workers never process the same message. |
@@ -71,7 +71,7 @@ One installation serves **many clients at the same time**. A client is one user 
 | Area | Technology |
 |---|---|
 | Unit tests | **JUnit 5**, Mockito |
-| Integration tests | **Testcontainers** (PostgreSQL, Redis, the broker, Ollama) |
+| Integration tests | **Testcontainers** (PostgreSQL, Redis, the broker) |
 | Load tests | **k6** |
 | Security tests | A prompt-injection test suite (a corpus of attacking emails) and a cross-client access test suite (2.10) |
 
@@ -89,7 +89,7 @@ All Java code lives in `sieve-hub/`. Every directory with Java code ends in `-ja
 ```
 sieve-hub/
 ├── sieve-hub-api-java/                  service
-├── sieve-hub-ingestion-java/            service
+├── sieve-hub-mailbox-reader-java/       service
 ├── sieve-hub-classifier-java/           service
 ├── sieve-hub-notification-java/         service
 ├── sieve-hub-contracts-java/            shared library
@@ -101,9 +101,9 @@ sieve-hub/
 | Service | Responsibilities |
 |---|---|
 | **api** (core / BFF) | The only public entry point. Spring Security, OAuth2 + PKCE flow, setup wizard, clients, mailboxes, criteria and handles, feedback → learned rules, GDPR export/delete, disconnect/revoke, audit log, REST for the Angular UI. |
-| **ingestion** | `MailSource` SPI (Gmail API polling, IMAP IDLE, later Graph), checkpoints (`historyId`, `UIDVALIDITY`/`UID`), backfill, `MailboxAssignmentStrategy`. Stores fetched mail encrypted and publishes events to the broker. |
-| **classifier** | LangChain4j AI Services, guardrails, `readBody` tool, model cascade (rules → Ollama → cloud), template/semantic cache, PII masking, circuit breaker, DLQ. |
-| **notification** | Consumes "classified important" events, ntfy/Web Push, scheduled digests (ShedLock), retention pruning. |
+| **mailbox-reader** | `MailSource` SPI (Gmail API polling, IMAP IDLE, later Graph), checkpoints (`historyId`, `UIDVALIDITY`/`UID`), backfill, `MailboxAssignmentStrategy`. Stores fetched mail encrypted and publishes events to the broker. |
+| **classifier** | LangChain4j AI Services, guardrails, `readBody` tool, model cascade (rules → cloud LLM), template/semantic cache, PII masking, circuit breaker, DLQ. |
+| **notification** | Consumes `MailClassified` events and acts on important mail, ntfy/Web Push, scheduled digests (ShedLock), retention pruning. |
 
 **Shared libraries**
 
@@ -116,12 +116,86 @@ The isolation rules are implemented once, in the shared library, and not separat
 
 **Data ownership**
 - One PostgreSQL instance. Each service owns its own schema and writes only to it.
-- Other services learn about changes through events. Read-only access to another service's data is allowed only where this plan states it (for example, the classifier reads stored mail content, see 2.10).
+- Other services learn about changes through messages and read another service's data only through its published read-only views (see 1.10).
 
 **Not separate services**
 - Rules engine, caches, feedback, audit, retention, Sieve export and the setup wizard are modules inside the services above.
 - There is no separate auth service (e.g. Keycloak). Spring Security in `api` is enough for a self-hosted installation.
 - There is no custom key service. Vault Transit (or the KMS equivalent) does encryption and decryption (see 2.10).
+
+### 1.10 Service communication
+
+> **Decision.**
+> - Services **never call each other synchronously**. There is no service-to-service HTTP.
+> - They communicate only through **RabbitMQ**: commands and events.
+> - They read another service's data only through that service's **published read-only views** in PostgreSQL.
+> - Only `api` is reachable from outside (in Kubernetes: the only Ingress).
+
+**Why**
+- Any service can be down, restarted, rolled out or scaled (Kubernetes) without the others failing. Messages wait in their queues.
+- No service discovery, no internal authentication between services, no cascading timeouts, no service mesh needed.
+- Load peaks are absorbed by queues instead of being passed on.
+
+**Messages**
+- **Events** say that something happened. The producer does not know who consumes them.
+- **Commands** ask exactly one service to do something. The answer, if any, is a separate event.
+- Every message has a `messageId` (idempotency key), `clientId`, `occurredAt`, a type and a schema version. Mail-related messages also carry `mailboxId` and the message id.
+- Messages carry **ids only**, never mail content, OAuth tokens or passwords. Their DTOs live in `contracts`.
+
+| Message | Kind | Producer → consumers | Purpose |
+|---|---|---|---|
+| `MailboxConnected` | event | api → mailbox-reader | Start reading the mailbox. |
+| `MailboxDisconnected` | event | api → mailbox-reader, classifier, notification | Stop reading, delete the mailbox's data in every schema. |
+| `ClientDeleted` | event | api → all services | GDPR delete of all client data. |
+| `ClientProfileChanged` | event | api → classifier | Refresh cached criteria, handles and learned rules. |
+| `NotificationSettingsChanged` | event | api → notification | Refresh cached channels and digest schedule. |
+| `TestMailboxConnection` | command | api → mailbox-reader | Check new or changed credentials. |
+| `MailboxStatusChanged` | event | mailbox-reader → api | Connection test result, expired or revoked credentials ("Reconnect mailbox"). |
+| `MailStored` | event | mailbox-reader → classifier | A fetched message is stored and ready to classify. |
+| `MailClassified` | event | classifier → notification, api | Verdict stored; notification acts on important mail, api updates open UIs. |
+| `SendTestNotification` | command | api → notification | Send a test message to the client's channel. |
+| `TestNotificationSent` | event | notification → api | Result of the test notification. |
+
+**Interactive actions are asynchronous too**
+- When the user waits for an answer (test a mailbox connection, send a test notification), `api` publishes a command and returns `202 Accepted` with a request id.
+- The result arrives as an event. `api` stores it and pushes it to the browser over **Server-Sent Events** (polling as a fallback). If no answer arrives within a timeout, the UI shows that the check is still pending.
+- With several `api` replicas, the browser's SSE connection may be held by another pod than the one that consumes the event. Every `api` instance therefore has its own exclusive, auto-delete queue for UI updates, bound to the same events, and pushes only to its own connections.
+
+**RabbitMQ topology**
+- One topic exchange per producing service (`sieve.api`, `sieve.mailbox-reader`, `sieve.classifier`, `sieve.notification`). The routing key is the message type.
+- Every consuming service owns its durable **quorum queues** (replicated, safe when a broker node or pod restarts) and binds them to the routing keys it needs. All replicas of a service consume from the same queue (*competing consumers*).
+- **Retry:** failed messages go to delayed retry queues with exponential backoff, then to a **dead-letter queue** per queue. A poison message never blocks the queue.
+- **Backpressure:** the classifier's prefetch limit equals the number of LLM calls one instance may run at the same time.
+- **Live mail before backfill:** backfill (the first 30 days) and live mail use separate queues, so a large backfill never delays new mail.
+
+**Reliable publishing and consuming**
+- **Transactional outbox.** A message is written to an `outbox` table in the same transaction as the data change. A relay publishes it with publisher confirms and marks it as sent. Code never publishes directly inside a database transaction, so a pod killed between commit and publish loses nothing. Several relay instances are safe (`FOR UPDATE SKIP LOCKED`).
+- **At-least-once delivery, idempotent consumers.** A consumer records the `messageId` in its schema in the same transaction as the effect, and skips messages it has already processed.
+- **No ordering guarantee.** Consumers must tolerate reordering, for example `MailStored` for a mailbox that was disconnected in the meantime is dropped.
+- **Client context.** A consumer runs every message inside `ClientContext.runAs(clientId)` and first checks that the mailbox belongs to that client (see 2.10). This lives in `client-isolation`.
+
+**Reading another service's data**
+- The owning service publishes **versioned read-only views** in a separate schema, for example `api_read.v1_mailbox`, `mailbox_reader_read.v1_message`, `classifier_read.v1_verdict`. Only these views are a contract; tables stay private and can change freely.
+- A breaking change creates a new view version (`v2_…`). The old one stays until every reader has moved.
+- A reader's database role has `SELECT` on the listed views only, never on tables. The views are owned by a role without `BYPASSRLS` (for api: `sieve_api_read_owner`), so the tables' row-level security still filters by the `app.client_id` the reader sets for its transaction. (`security_invoker` views are not used: they would require `SELECT` on the tables for every reader.) Encrypted columns stay encrypted; a reader decrypts with the client's key only where 2.10 allows it.
+- Writes never cross schemas.
+
+| Reader | Reads views of | Data |
+|---|---|---|
+| mailbox-reader | api | Mailbox settings and encrypted credentials. |
+| classifier | api | Criteria, handles and learned rules. |
+| classifier | mailbox-reader | Stored mail (encrypted). |
+| notification | api | Channels and digest schedule. |
+| notification | mailbox-reader, classifier | Subject, category and reason for notifications and digests. |
+| api | mailbox-reader, classifier | Mail and verdicts for the UI and for feedback. |
+
+- *Trade-off:* all services share one PostgreSQL cluster. It scales with a larger instance and read replicas. Splitting it into several databases later means replacing views with event-fed copies; the view contract keeps that change local to the readers.
+
+**Kubernetes readiness**
+- Only `api` has an Ingress. Network policies allow each service to reach only PostgreSQL, RabbitMQ, Redis and Vault, plus its own external systems (mailbox-reader → mail providers, classifier → LLM, notification → push channels).
+- Each service has its own credentials: database role, RabbitMQ user limited to its exchanges and queues, and Vault policy.
+- **Autoscaling:** classifier and notification scale on queue length (KEDA). `api` scales on CPU or request rate (HPA). `mailbox-reader` scales by number of mailboxes, spread across instances by `MailboxAssignmentStrategy` (see 2.3).
+- **Probes and shutdown:** readiness is false until the database and the broker are reachable. On shutdown a service stops consuming, finishes or requeues in-flight messages within the grace period, and mailbox-reader hands its mailboxes back for reassignment.
 
 ---
 
@@ -178,7 +252,6 @@ Anyone can send the user an email with hidden instructions, so:
 **Isolation and privacy**
 - Clients are strictly isolated from each other, using authorization checks, PostgreSQL **row-level security** and per-client encryption (see 2.10).
 - **PII is masked** before content goes to a cloud LLM.
-- Users can choose a **local-only model**, so no mail content leaves the infrastructure.
 
 **Auditing and standards**
 - An **audit log** records every access to a mailbox.
@@ -190,29 +263,29 @@ Anyone can send the user an email with hidden instructions, so:
 
 **Target architecture (later phase)**
 - Services are separated so each one scales on its own:
-  - **Ingestion:** IMAP IDLE connections and Gmail push notifications.
+  - **mailbox-reader:** IMAP IDLE connections and Gmail push notifications.
   - **Classifier:** LangChain4j workers.
   - **Notification:** notifications and digests.
   - **API:** the public entry point.
-- A **message queue** sits between ingestion and classification. It absorbs bursts (for example, 500 emails arriving at once in the morning), and classifier workers scale horizontally.
-- Thousands of long-lived IMAP connections are spread across ingestion workers with **consistent hashing**.
+- A **message queue** sits between mailbox-reader and classifier. It absorbs bursts (for example, 500 emails arriving at once in the morning), and classifier workers scale horizontally.
+- Thousands of long-lived IMAP connections are spread across mailbox-reader instances with **consistent hashing**.
 - Services scale automatically, for example on Kubernetes.
 
 **First versions (MVP and Phase 2)**
 - The services and the message broker exist from the start, with **one instance per service**.
 - Not implemented yet:
   - running several instances of a service;
-  - sharding mailboxes across ingestion workers;
+  - sharding mailboxes across mailbox-reader instances;
   - autoscaling.
 
 **Design rules for the first versions**
 
 Every implementation must follow these rules, so that scaling later is a matter of adding instances and configuration:
 - **Stateless services.** Durable state lives in PostgreSQL or Redis, never only in process memory. A service instance can be restarted or replaced at any time.
-- **Communication through the broker** between ingestion and classification, never through direct in-process calls. Consumers follow the *competing consumers* pattern, so a second instance can join without code changes.
+- **Communication only through the broker** (see 1.10), never through direct calls between services. Consumers follow the *competing consumers* pattern, so a second instance can join without code changes.
 - **Idempotent processing** keyed by the message id (see 2.4). Processing the same message twice must be safe.
 - **Distributed locks, not local ones.** Deduplication and other mutual exclusion go through Redis (Redisson), never through `synchronized` or in-memory sets.
-- **Mailbox assignment behind an abstraction.** Use an interface such as `MailboxAssignmentStrategy`. The first version assigns every mailbox to the single ingestion instance. Consistent hashing replaces it later.
+- **Mailbox assignment behind an abstraction.** Use an interface such as `MailboxAssignmentStrategy`. The first version assigns every mailbox to the single mailbox-reader instance. Consistent hashing replaces it later.
 - **Scheduled jobs are safe with several instances.** Digests, pruning and similar jobs use a distributed lock (e.g. ShedLock), so only one instance runs each job.
 - **Configuration through the environment.** No instance-specific values in code. Every service runs the same way in Docker Compose and Kubernetes.
 - **No server-side HTTP sessions** pinned to one instance. API authentication is stateless (e.g. tokens) or keeps sessions in Redis.
@@ -229,7 +302,7 @@ Every implementation must follow these rules, so that scaling later is a matter 
 - Messages that are not yet classified stay pending and are retried. They are never lost.
 
 **Failure handling**
-- A **circuit breaker** guards the LLM provider. When the provider is down or rate-limited, the system falls back to the local model or to rules and keeps running.
+- A **circuit breaker** guards the LLM provider. When the provider is down or rate-limited, the system falls back to rules and keeps running; messages without a verdict stay pending.
 - Each source can fail on its own: an error on one mailbox does not stop the others.
 
 **Operations**
@@ -240,9 +313,8 @@ Every implementation must follow these rules, so that scaling later is a matter 
 **LLM load** (part of the MVP)
 - A **model cascade** keeps large-LLM calls to a minimum, which saves money from the first version:
   1. Deterministic rules and learned user rules.
-  2. A cheap local model (Ollama) for clear cases.
-  3. A large cloud LLM only for uncertain cases.
-- Messages are batched for the LLM. Batch size depends on the model (smaller for local models, which miss rows in long lists).
+  2. The cloud LLM only for messages the rules do not decide.
+- Messages are batched for the LLM. Batch size depends on the model (models miss rows in long lists).
 
 **Caches**
 - **Template cache.** Emails from the same sender with the same template (for example, recurring job reports) are classified once. Later ones come from the cache.
@@ -278,7 +350,7 @@ Every implementation must follow these rules, so that scaling later is a matter 
 ### 2.8 Testability and demo
 
 **Tests**
-- Integration tests use **Testcontainers** with a real PostgreSQL, Redis, broker and Ollama.
+- Integration tests use **Testcontainers** with a real PostgreSQL, Redis and broker.
 - The **prompt-injection suite** checks that attacking emails are classified as data and never cause actions.
 - The **cross-client access suite** checks that client A can never read or change client B's data (see 2.10).
 
@@ -381,15 +453,15 @@ The wizard guides the administrator step by step:
 | Service | Decrypts |
 |---|---|
 | api | Mail content shown in the UI; tokens for revocation. |
-| ingestion | OAuth tokens and IMAP passwords, to read mail from the provider. |
+| mailbox-reader | OAuth tokens and IMAP passwords, to read mail from the provider. |
 | classifier | Mail content passed to the LLM. |
 | notification | Only what notifications and digests show (subject, category, reason). |
 
 **Messaging and processing**
-- **Events carry ids only, never mail content.** `ingestion` stores fetched mail encrypted in PostgreSQL. The event says which message is ready, and `classifier` reads the encrypted content from the database and decrypts it with the client's key.
+- **Events carry ids only, never mail content.** `mailbox-reader` stores fetched mail encrypted in PostgreSQL. The event says which message is ready, and `classifier` reads the encrypted content from the database and decrypts it with the client's key.
   - The broker and the dead-letter queue therefore hold no personal data, and clients' mail is never mixed in one place.
   - Events stay small.
-- Every event carries `clientId`, `mailboxId` and `messageId`. Consumers check that the mailbox belongs to that client before they process anything.
+- Every message carries `clientId`; mail-related messages also carry `mailboxId` and the message id (see 1.10). Consumers check that the mailbox belongs to that client before they process anything.
 - **LLM batches contain messages of a single client only.** An attacking email could otherwise make the model repeat another client's mail in its output.
 - The `readBody` tool can only read messages from the batch being classified, so never another client's mail.
 - Learned rules, criteria and handles are per client and are only applied to that client's mail.
@@ -412,7 +484,7 @@ The wizard guides the administrator step by step:
 
 | Phase | Scope |
 |---|---|
-| **Phase 1 (MVP)** | Docker Compose deployment, setup wizard for the installation's own Google OAuth client (2.9), Gmail (OAuth + Gmail API), generic IMAP (app passwords), classifier with rules → local model → cloud LLM cascade, structured output and guardrails, PostgreSQL + Redis, the queue, the web UI, notifications, backfill, full client isolation (2.10). Services run as a single instance each, built according to the scalability design rules (2.3). |
+| **Phase 1 (MVP)** | Docker Compose deployment, setup wizard for the installation's own Google OAuth client (2.9), Gmail (OAuth + Gmail API), generic IMAP (app passwords), classifier with rules → cloud LLM cascade, structured output and guardrails, PostgreSQL + Redis, the queue, the web UI, notifications, backfill, full client isolation (2.10). Services run as a single instance each, built according to the scalability design rules (2.3). |
 | **Phase 2** | Outlook / Microsoft 365 (Graph), feedback loop with learned rules, semantic cache, digests, more notification channels. |
 | **Phase 3** | Sieve script export, optional Gmail push through Pub/Sub. |
 | **Phase 4 (Scalability)** | Several instances per service, mailbox sharding with consistent hashing, autoscaling and Kubernetes deployment, load tests with k6 (10,000 emails). |
@@ -422,9 +494,8 @@ The wizard guides the administrator step by step:
 
 ## 4. Open Decisions
 
-- Message broker: **RabbitMQ** (simpler, built-in DLQ and work queues) or **Kafka** (replayable log, more enterprise weight).
 - Build tool: Maven or Gradle.
-- Cloud LLM provider and model.
+- ~~Cloud LLM provider and model.~~ Decided: Alibaba Cloud Model Studio (DashScope), `qwen3.8-flash`.
 - Secret store: HashiCorp Vault or a cloud KMS.
 - Notification channels beyond ntfy and Web Push.
 
@@ -435,7 +506,7 @@ The wizard guides the administrator step by step:
 | Prototype weakness | Sieve Hub approach |
 |---|---|
 | Gmail is read by scraping the web UI with Playwright and a Chrome profile, which is slow and fragile. | Gmail API with OAuth2 (`gmail.readonly`), through the installation's own OAuth client. |
-| Every email costs an LLM call. | Rules → local model → cloud LLM cascade, plus template and semantic caches. |
+| Every email costs an LLM call. | Rules before the cloud LLM, plus template and semantic caches. |
 | No way to correct verdicts. | Feedback loop with learned per-sender and per-pattern rules. |
 | Importance is a yes/no flag. | Priority levels plus digests. |
 | Single user, configured through hand-edited TOML and Markdown. | Multi-tenant, with a settings UI. |
