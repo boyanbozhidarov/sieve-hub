@@ -17,6 +17,15 @@ spring:
     create-schemas: false
     placeholders:
       app_role: sieve_api_app
+      read_owner_role: sieve_api_read_owner
+      mailbox_reader_role: sieve_mailbox_reader_app
+  rabbitmq:
+    host: ${SIEVE_RABBITMQ_HOST:localhost}
+    port: ${SIEVE_RABBITMQ_PORT:5672}
+    username: ${SIEVE_RABBITMQ_USERNAME:sieve-api}
+    password: ${SIEVE_RABBITMQ_PASSWORD}
+    # The outbox relay waits for the broker's confirms before it marks messages as published.
+    publisher-confirm-type: simple
   jpa:
     open-in-view: false
     hibernate:
@@ -32,6 +41,10 @@ sieve:
       secret: ${SIEVE_JWT_SECRET}
       ttl: ${SIEVE_JWT_TTL:1h}
       issuer: sieve-hub-api
+    outbox:
+      poll-interval: ${SIEVE_OUTBOX_POLL_INTERVAL:1s}
+      batch-size: 100
+      confirm-timeout: 5s
   isolation:
     vault:
       uri: ${SIEVE_VAULT_URI:http://localhost:8200}
