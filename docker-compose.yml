@@ -1,0 +1,139 @@
+# Base Compose file: environment-neutral (no published ports, no Vault server mode).
+# Always combined with an overlay:
+#   local       docker compose up -d                         (docker-compose.override.yml is loaded automatically)
+#   stage/prod  docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.<env> up -d  (SH-44)
+#
+# No container_name and no fixed IPs, so services can be scaled with --scale.
+
+name: sieve-hub
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: ${SIEVE_LOG_MAX_SIZE:-10m}
+    max-file: ${SIEVE_LOG_MAX_FILE:-3}
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    init: true
+    logging: *default-logging
+    environment:
+      POSTGRES_DB: sievehub
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${SIEVE_POSTGRES_PASSWORD:?set SIEVE_POSTGRES_PASSWORD in .env}
+      # Read by the init scripts in /docker-entrypoint-initdb.d (they run only on an empty volume).
+      SIEVE_API_MIGRATOR_PASSWORD: ${SIEVE_API_MIGRATOR_PASSWORD:?set SIEVE_API_MIGRATOR_PASSWORD in .env}
+      SIEVE_API_APP_PASSWORD: ${SIEVE_API_APP_PASSWORD:?set SIEVE_API_APP_PASSWORD in .env}
+      SIEVE_MAILBOX_READER_APP_PASSWORD: ${SIEVE_MAILBOX_READER_APP_PASSWORD:?set SIEVE_MAILBOX_READER_APP_PASSWORD in .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./sieve-hub-api-java/src/main/docker/postgres-init/01-api-roles.sh:/docker-entrypoint-initdb.d/01-api-roles.sh:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "sievehub"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    init: true
+    logging: *default-logging
+    environment:
+      # Admin user for provisioning only (rabbitmq-init); services get their own users.
+      RABBITMQ_DEFAULT_USER: ${SIEVE_RABBITMQ_ADMIN_USER:?set SIEVE_RABBITMQ_ADMIN_USER in .env}
+      RABBITMQ_DEFAULT_PASS: ${SIEVE_RABBITMQ_ADMIN_PASSWORD:?set SIEVE_RABBITMQ_ADMIN_PASSWORD in .env}
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+      start_period: 20s
+
+  rabbitmq-init:
+    image: curlimages/curl:8.17.0
+    init: true
+    logging: *default-logging
+    entrypoint: ["/bin/sh", "/init.sh"]
+    environment:
+      RABBITMQ_URL: http://rabbitmq:15672
+      RABBITMQ_ADMIN_USER: ${SIEVE_RABBITMQ_ADMIN_USER}
+      RABBITMQ_ADMIN_PASSWORD: ${SIEVE_RABBITMQ_ADMIN_PASSWORD}
+      SIEVE_API_RABBITMQ_PASSWORD: ${SIEVE_API_RABBITMQ_PASSWORD:?set SIEVE_API_RABBITMQ_PASSWORD in .env}
+    volumes:
+      - ./docker/rabbitmq-init/init.sh:/init.sh:ro
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  vault:
+    image: hashicorp/vault:2.2.2
+    init: true
+    logging: *default-logging
+    cap_add:
+      - IPC_LOCK
+    healthcheck:
+      test: ["CMD", "vault", "status"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    environment:
+      VAULT_ADDR: http://127.0.0.1:8200
+
+  vault-init:
+    image: hashicorp/vault:2.2.2
+    init: true
+    logging: *default-logging
+    entrypoint: ["/bin/sh", "/init/init.sh"]
+    environment:
+      VAULT_ADDR: http://vault:8200
+      VAULT_TOKEN: ${SIEVE_VAULT_ROOT_TOKEN:?set SIEVE_VAULT_ROOT_TOKEN in .env}
+      SIEVE_API_VAULT_TOKEN: ${SIEVE_API_VAULT_TOKEN:?set SIEVE_API_VAULT_TOKEN in .env}
+    volumes:
+      - ./docker/vault-init:/init:ro
+    depends_on:
+      vault:
+        condition: service_healthy
+
+  api:
+    image: sieve-hub/api:${SIEVE_IMAGE_TAG:-local}
+    build:
+      context: .
+      dockerfile: sieve-hub-api-java/Dockerfile
+    init: true
+    logging: *default-logging
+    environment:
+      SIEVE_DB_URL: jdbc:postgresql://postgres:5432/sievehub
+      SIEVE_API_APP_PASSWORD: ${SIEVE_API_APP_PASSWORD}
+      SIEVE_API_MIGRATOR_PASSWORD: ${SIEVE_API_MIGRATOR_PASSWORD}
+      SIEVE_RABBITMQ_HOST: rabbitmq
+      SIEVE_RABBITMQ_USERNAME: sieve-api
+      SIEVE_RABBITMQ_PASSWORD: ${SIEVE_API_RABBITMQ_PASSWORD}
+      SIEVE_VAULT_URI: http://vault:8200
+      SIEVE_VAULT_TOKEN: ${SIEVE_API_VAULT_TOKEN}
+      SIEVE_JWT_SECRET: ${SIEVE_JWT_SECRET:?set SIEVE_JWT_SECRET in .env (openssl rand -base64 48)}
+      SIEVE_JWT_TTL: ${SIEVE_JWT_TTL:-1h}
+      SIEVE_REGISTRATION_ENABLED: ${SIEVE_REGISTRATION_ENABLED:-false}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/actuator/health/readiness"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      vault:
+        condition: service_healthy
+      rabbitmq-init:
+        condition: service_completed_successfully
+      vault-init:
+        condition: service_completed_successfully
+
+volumes:
+  postgres-data:
+  rabbitmq-data:

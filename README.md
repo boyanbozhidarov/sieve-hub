@@ -80,9 +80,9 @@ Details: [PROJECT_PLAN.md](PROJECT_PLAN.md), sections 1.10 and 2.10.
 | [sieve-hub-client-isolation-java](sieve-hub-client-isolation-java/README.md) | shared library | Implemented: client context, RLS transactions, Vault crypto, per-message client context with mailbox-owner check for consumers |
 | [sieve-hub-contracts-java](sieve-hub-contracts-java/README.md) | shared library | Partially implemented: the messages api publishes today; the others come with their producers |
 
-Not set up yet: the RabbitMQ deployment and the consumers' queues (retry, dead-letter), Redis and a
-Docker Compose file. PostgreSQL, Vault and RabbitMQ currently run only through Testcontainers in the tests.
-Until a consumer has bound its queue, RabbitMQ drops the messages api publishes.
+Not set up yet: the consumers' queues (retry, dead-letter) and Redis. Docker Compose runs PostgreSQL, RabbitMQ,
+Vault and api (see [Run locally](#run-locally)). Until a consumer has bound its queue, RabbitMQ drops the messages
+api publishes.
 
 ## Build
 
@@ -97,3 +97,41 @@ and client-isolation depends on contracts, so install them in this order:
 ```
 
 The isolation and api tests need Docker (Testcontainers).
+
+## Run locally
+
+Docker Compose runs PostgreSQL 18, RabbitMQ 4, Vault and api. The classifier joins once it has a broker consumer.
+
+```bash
+cp .env.example .env          # fill in every empty value
+docker compose up -d --build
+docker compose ps             # api healthy, rabbitmq-init and vault-init exited (0)
+```
+
+| Service | Address (127.0.0.1 only) |
+|---|---|
+| api | http://127.0.0.1:8080 (readiness: `/actuator/health/readiness`) |
+| PostgreSQL | 127.0.0.1:5432, database `sievehub` |
+| RabbitMQ | AMQP 127.0.0.1:5672, management UI http://127.0.0.1:15672 (admin user from `.env`) |
+| Vault | http://127.0.0.1:8200 |
+
+The host ports can be changed in `.env` (`SIEVE_API_PORT`, `SIEVE_POSTGRES_PORT`, …). Every port is bound to
+127.0.0.1, because Docker's own firewall rules bypass host firewalls such as ufw for published ports. This setup is
+for local development only. Public HTTPS access comes with SH-43.
+
+- **Files.** `docker-compose.yml` is environment-neutral: it has no published ports and no Vault server mode.
+  `docker-compose.override.yml` adds the local settings and is loaded automatically. Stage and production will use
+  one overlay, `docker-compose.prod.yml`, with `.env.stage` or `.env.prod` (SH-44).
+- **Least privilege.** `rabbitmq-init` creates the RabbitMQ user `sieve-api`, which may only declare and publish to
+  the `sieve.api` exchange. `vault-init` enables Transit and creates api's token `SIEVE_API_VAULT_TOKEN`, limited to
+  the `transit/keys/client-*` keys. api never uses the RabbitMQ admin user or the Vault root token. Both init
+  containers are safe to run again, and they run on every `docker compose up`.
+- **Registration** is on in the local overlay (`SIEVE_REGISTRATION_ENABLED`, default `true` here, `false` elsewhere).
+- **Database roles** are created by the init scripts only on the first start, with an empty volume. To start from
+  scratch: `docker compose down -v`.
+
+> **Warning: Vault runs in dev mode and keeps everything in memory.** A restart of the `vault` container loses every
+> client's Transit key, which makes all stored mailbox secrets unreadable. After a restart, run
+> `docker compose up -d --force-recreate vault-init api` to recreate the engine and api's token. Existing clients
+> then have no key and must be registered again (or reset everything with `docker compose down -v`). Persistent
+> Vault comes with SH-41.

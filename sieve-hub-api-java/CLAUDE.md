@@ -58,6 +58,8 @@ shared contracts**. Do not inline or import it (e.g. Claude Code `@path`).
   `SIEVE_JWT_SECRET`, `SIEVE_VAULT_TOKEN` (`application.yml`). The JWT secret must base64-decode to
   ≥ 32 bytes or startup fails (`config/SecurityConfiguration.java`).
 - Jackson 3 (`tools.jackson.*`, `JsonMapper`), not `com.fasterxml`.
+- Readiness (`/actuator/health/readiness`, public via `/actuator/health/**` in `config/SecurityConfiguration.java`)
+  includes `db` + `rabbit`; Hikari `connection-timeout` bounds the db check (`application.yml`). Compose healthcheck uses it.
 - Boot 4.2: RabbitTemplate needs `spring-boot-starter-rabbitmq`; `-amqp` is only the AMQP 1.0 client (`pom.xml`).
 
 ## Architecture & key flows
@@ -101,7 +103,6 @@ shared contracts**. Do not inline or import it (e.g. Claude Code `@path`).
 ## Gotchas
 - Raw JDBC in tests must run inside `transactionTemplate` within `ClientContext.runAs`, otherwise
   `app.client_id` is never set and RLS hides every row (`RowLevelSecurityTest`).
-- README mentions mounting the init script into a Postgres container, but no compose file exists yet.
 - AMQP tests (`MailboxEventsTest`): the relay runs on schedule in every test context, so a bound queue also gets
   other tests' messages — filter by mailbox id. `AnonymousQueue` (auto-delete) vanishes after the first
   `receive(timeout)`; RabbitMQ 4 rejects transient non-exclusive queues → use a durable queue and delete it.

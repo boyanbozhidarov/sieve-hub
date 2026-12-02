@@ -54,7 +54,8 @@ tasks spanning several subprojects, read each affected guide. Do not inline or i
 
 ## Build, run & test
 - No aggregator pom: `mvn install` contracts → client-isolation → then api, after every lib change.
-- Secrets: gitignored root `.env` (names in `.env.example`); only classifier reads it (`spring.config.import`).
+- `.env` (names in `.env.example`) feeds compose and the classifier. New compose service: own `postgres-init` mount,
+  `docker/rabbitmq-init` user, `docker/vault-init` policy + token; ports only in `docker-compose.override.yml`.
 
 ## Architecture & key flows
 - Design source of truth: `PROJECT_PLAN.md` (§1.9, §1.10); mailbox-reader/notification dirs are empty placeholders.
@@ -67,9 +68,8 @@ tasks spanning several subprojects, read each affected guide. Do not inline or i
 - Every client table: `client_id`, RLS `FORCE`, app role owning nothing without `BYPASSRLS`, separate migration
   role; one schema per service; foreign resources → 404 like missing ones (plan §2.10, `01-api-roles.sh`).
 - Layered packages: `controller service repository mapper exception model/{dto/<feature>,entity,enums}`, `*Entity`.
-- Tickets: public YouTrack [board](https://boyanbozhidarov.youtrack.cloud/agiles/218-1/current) (project `SH`); commit
-  `SH-<n> …`, branch `task/SH-<n>-<slug>`, PR title with the key. Phase 2: task branches off `epic/SH-14-imap-pipeline`
-  with PRs into it; one epic PR into `main`.
+- Tickets: public YouTrack [board](https://boyanbozhidarov.youtrack.cloud/agiles/218-1/current) (`SH`); commit `SH-<n> …`,
+  branch `task/SH-<n>-<slug>`, PR title with the key; Phase 2: task PRs into `epic/SH-14-imap-pipeline`, one epic PR to `main`.
 
 ## Gotchas
 Plan vs code: per-client Vault Transit key, not envelope encryption (`ClientCrypto.java`); §4 Maven/Vault chosen;

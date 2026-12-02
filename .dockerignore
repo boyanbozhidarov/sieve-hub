@@ -1,0 +1,9 @@
+# Build context is the repository root. Secrets and local files never enter an image.
+.git
+.env
+.env.*
+CLAUDE.local.md
+**/.idea
+**/target
+docs
+docker
