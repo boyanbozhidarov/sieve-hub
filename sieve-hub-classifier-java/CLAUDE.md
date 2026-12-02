@@ -38,6 +38,7 @@ This file is part of a network of agent guides (root: `../CLAUDE.md`).
 - A subproject-specific item whose subproject has no guide goes under `### <path>/` in
   `## Overview` of the nearest parent guide; suggest creating a guide for it once it grows.
 - An entry in the wrong file is moved, never duplicated.
+- Personal or machine-specific facts never go here — see *Public files* in the root guide.
 - When a guide is added or removed, or its scope changes, update its row in the `## Subprojects`
   table of its nearest parent guide.
 

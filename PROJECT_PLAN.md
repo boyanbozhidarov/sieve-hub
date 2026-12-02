@@ -1,6 +1,6 @@
 # Sieve Hub: Project Plan
 
-Sieve Hub reads several mailboxes (read-only), uses AI to decide which emails are important, and gives each one a category, a priority and a short reason. Users see the result in a web UI and get notifications and digests. It is a professional rebuild of the `mail-watch` prototype, written in Java with LangChain4j.
+Sieve Hub reads several mailboxes (read-only), uses AI to decide which emails are important, and gives each one a category, a priority and a short reason. Users see the result in a web UI and get notifications and digests. It is a professional rebuild of an earlier single-user prototype, written in Java with LangChain4j.
 
 Sieve Hub is **open source and self-hosted**: anyone with a personal server can start it with Docker Compose. Each installation connects Gmail through its own OAuth client, with no waiting for Google verification (see 2.9).
 
@@ -25,7 +25,7 @@ One installation serves **many clients at the same time**. A client is one user 
 | LLM framework | **LangChain4j 1.x** | The Java counterpart of LangChain. It is a separate project, not an official port. |
 | Classification | LangChain4j **AI Services** | A typed interface such as `EmailClassifier.classify(email)` returns `Importance`, `Category` and `Reason`. Structured output is enforced with a JSON schema. |
 | Input/output validation | LangChain4j **Guardrails** | Filters and validates what goes into the model and what comes out. Part of the prompt-injection defense. |
-| On-demand body reading | LangChain4j `@Tool` (`readBody`) | The model gets only headers and a snippet, and opens the full body only when it needs it (as `mail-watch` does). The tool is read-only. |
+| On-demand body reading | LangChain4j `@Tool` (`readBody`) | The model gets only headers and a snippet, and opens the full body only when it needs it (as the prototype does). The tool is read-only. |
 | Models | Cloud LLM: **Alibaba Cloud Model Studio** (DashScope, OpenAI-compatible API), `qwen3.8-flash` | One unified API, so models can be swapped without code changes. A local model is not planned for now. |
 | Embeddings | LangChain4j embedding models | Used for the semantic cache. |
 | Vector store | **Redis** vector store (PGVector as an alternative) | Supports the semantic cache. |
@@ -79,7 +79,7 @@ One installation serves **many clients at the same time**. A client is one user 
 
 | Area | Technology |
 |---|---|
-| Web UI | **Angular**, continuing the `mail-watch` client |
+| Web UI | **Angular** |
 | Push | **ntfy** and/or Web Push. More channels (e.g. Telegram, email digest) later. |
 
 ### 1.9 Services and shared libraries
@@ -207,7 +207,7 @@ The isolation rules are implemented once, in the shared library, and not separat
 - Gmail is connected with one click ("Sign in with Google"). Users never register an OAuth app. The administrator of the installation creates one OAuth client once, guided by the setup wizard (see 2.9).
 - Generic IMAP accounts are connected with an app password. This is meant for non-Gmail providers and advanced users.
 - A "Disconnect mailbox" action revokes the token at the provider and deletes all data stored for that mailbox.
-- Every provider sits behind one `MailSource` SPI with normalized folder roles (`inbox`, `archive`, `sent`, `drafts`, `trash`, `spam`, `ads`, `other`). This continues the `mail-watch` mail-source contract.
+- Every provider sits behind one `MailSource` SPI with normalized folder roles (`inbox`, `archive`, `sent`, `drafts`, `trash`, `spam`, `ads`, `other`). This continues the prototype's mail-source contract.
 
 **Classification**
 - Each email gets:
@@ -255,7 +255,7 @@ Anyone can send the user an email with hidden instructions, so:
 
 **Auditing and standards**
 - An **audit log** records every access to a mailbox.
-- The security design follows **OWASP ASVS** from the start. CASA is based on it, and this is also a strong point for the portfolio.
+- The security design follows **OWASP ASVS** from the start. CASA is based on it.
 
 ### 2.3 Scalability
 
@@ -501,21 +501,21 @@ The wizard guides the administrator step by step:
 
 ---
 
-## 5. Lessons from the `mail-watch` Prototype
+## 5. Lessons from the Prototype
 
 | Prototype weakness | Sieve Hub approach |
 |---|---|
-| Gmail is read by scraping the web UI with Playwright and a Chrome profile, which is slow and fragile. | Gmail API with OAuth2 (`gmail.readonly`), through the installation's own OAuth client. |
+| Gmail is read by scraping the web UI, which is slow and fragile. | Gmail API with OAuth2 (`gmail.readonly`), through the installation's own OAuth client. |
 | Every email costs an LLM call. | Rules before the cloud LLM, plus template and semantic caches. |
 | No way to correct verdicts. | Feedback loop with learned per-sender and per-pattern rules. |
 | Importance is a yes/no flag. | Priority levels plus digests. |
-| Single user, configured through hand-edited TOML and Markdown. | Multi-tenant, with a settings UI. |
+| Single user, configured through hand-edited files. | Multi-tenant, with a settings UI. |
 | SQLite storage. | PostgreSQL with row-level security. |
 | Date-based checkpoints with a 500-row list cap. | IMAP `UIDVALIDITY`/`UID` and Gmail `historyId` checkpoints. |
 | Mail sources run as subprocess CLIs (a new process per call). | In-process `MailSource` adapters. |
-| Secrets live in a folder synced to Nextcloud. | Vault/KMS with envelope encryption. |
-| Categories and reasons hard-coded in Bulgarian. | Internationalization. |
-| Depends on a CLI subscription login that expires. | API-based providers behind a circuit breaker, with a local fallback. |
+| Secrets are stored as plain files. | Vault/KMS with envelope encryption. |
+| Categories and reasons hard-coded in one language. | Internationalization. |
+| Depends on a login session that expires. | API-based providers behind a circuit breaker, with a local fallback. |
 
 **Kept from the prototype:**
 - the provider-agnostic mail-source contract;
