@@ -1,5 +1,6 @@
 package com.sievehub.classifier.support;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -29,7 +30,8 @@ public final class TestData {
     public static ClassifierProperties properties(int batchSize, int maxToolCalls) {
         return new ClassifierProperties(
                 new ClassifierProperties.Llm("http://localhost:1/v1", "key", "test-model",
-                        Duration.ofSeconds(5), 0, false),
+                        Duration.ofSeconds(5), 0, false,
+                        new ClassifierProperties.Price(new BigDecimal("1.00"), new BigDecimal("2.00"))),
                 batchSize, 50, 200, maxToolCalls, 120);
     }
 

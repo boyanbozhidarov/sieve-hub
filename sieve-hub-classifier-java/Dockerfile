@@ -16,4 +16,6 @@ COPY --from=build /build/app.jar app.jar
 USER sieve
 # Configuration comes from environment variables only (the ../.env import is optional and absent here).
 ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75"
+# Structured (ECS JSON) logs, see src/main/resources/application-docker.yml.
+ENV SPRING_PROFILES_ACTIVE=docker
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]

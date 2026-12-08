@@ -75,18 +75,25 @@ public class LlmBatchClassifier {
             verdict = verdictAssistant(systemMessage, memory, guardrail)
                     .decide(TextContent.from(renderer.finalAnswerRequest(batch).singleText()));
         } catch (OutputGuardrailException e) {
-            throw new InvalidModelOutputException(guardrail.lastCheck().errors());
+            throw new InvalidModelOutputException(guardrail.lastCheck().errorCounts());
         } catch (RuntimeException e) {
             throw new ModelCallException(e);
         }
         tokenUsage = tokenUsage.add(verdict.tokenUsage());
 
         VerdictCheck check = guardrail.acceptedCheck();
-        log.info("Classified batch: size={}, verdicts={}, missing={}, toolCalls={}, corrected={}, "
-                        + "inputTokens={}, outputTokens={}, durationMs={}",
-                batch.size(), check.verdicts().size(), check.missingIds().size(), reader.calls(),
-                guardrail.corrected(), tokenUsage.inputTokenCount(), tokenUsage.outputTokenCount(),
-                (System.nanoTime() - started) / 1_000_000);
+        log.atInfo()
+                .addKeyValue("model", properties.llm().model())
+                .addKeyValue("size", batch.size())
+                .addKeyValue("verdicts", check.verdicts().size())
+                .addKeyValue("missing", check.missingIds().size())
+                .addKeyValue("toolCalls", reader.calls())
+                .addKeyValue("corrected", guardrail.corrected())
+                .addKeyValue("inputTokens", tokenUsage.inputTokenCount())
+                .addKeyValue("outputTokens", tokenUsage.outputTokenCount())
+                .addKeyValue("costUsd", properties.llm().price().costUsd(tokenUsage))
+                .addKeyValue("durationMs", (System.nanoTime() - started) / 1_000_000)
+                .log("Classified batch");
         return new BatchVerdict(check.verdicts(), check.missingIds());
     }
 

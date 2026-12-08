@@ -9,12 +9,15 @@ import dev.langchain4j.guardrail.OutputGuardrail;
 import dev.langchain4j.guardrail.OutputGuardrailResult;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * Output guardrail of one batch's verdict request. The first answer that breaks the verdict contract
  * (or misses ids) gets one corrective reprompt. After that, missing ids are accepted (they stay
- * pending) but any remaining error rejects the answer.
+ * pending) but any remaining error rejects the answer. Logs and failure messages carry error kinds
+ * only, never the error texts, which may echo model output.
  */
+@Slf4j
 @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
 final class BatchVerdictGuardrail implements OutputGuardrail {
 
@@ -34,10 +37,14 @@ final class BatchVerdictGuardrail implements OutputGuardrail {
         VerdictCheck check = validator.check(batch, text == null ? "" : text);
         lastCheck = check;
         if (attempts == 1 && check.needsCorrection()) {
+            log.atWarn()
+                    .addKeyValue("errorKinds", check.errorCounts())
+                    .addKeyValue("missing", check.missingIds().size())
+                    .log("Verdict rejected, asking the model for a correction");
             return reprompt("the verdict needs a correction", renderer.correctionRequest(batch, check).singleText());
         }
         if (check.hasErrors()) {
-            return fatal(String.join("; ", check.errors()));
+            return fatal("verdict still invalid: " + check.errorCounts());
         }
         return success();
     }

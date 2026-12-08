@@ -22,4 +22,6 @@ USER sieve
 EXPOSE 8080
 # Heap follows the container memory limit; override through JAVA_TOOL_OPTIONS.
 ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75"
+# Structured (ECS JSON) logs, see src/main/resources/application-docker.yml.
+ENV SPRING_PROFILES_ACTIVE=docker
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]

@@ -20,7 +20,10 @@ import com.sievehub.isolation.ClientCrypto;
 import com.sievehub.isolation.model.ClientId;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
+/** Logs the outcome by client id only; the username and the password are never logged. */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class RegistrationService {
@@ -43,14 +46,18 @@ public class RegistrationService {
         ClientId clientId = new ClientId(UUID.randomUUID());
         ClientEntity client = clientMapper.toEntity(clientId.value(), request.username().toLowerCase(Locale.ROOT),
                 passwordEncoder.encode(request.password()), clock.instant());
+        ClientResponseDto registered;
         try {
-            return ClientContext.runAs(clientId, () -> transactionTemplate.execute(status -> {
+            registered = ClientContext.runAs(clientId, () -> transactionTemplate.execute(status -> {
                 clientRepository.saveAndFlush(client);
                 clientCrypto.createClientKey(clientId);
                 return clientMapper.toResponseDto(client);
             }));
         } catch (DataIntegrityViolationException e) {
+            log.debug("Registration rejected: username taken");
             throw new UsernameTakenException();
         }
+        log.atInfo().addKeyValue("clientId", clientId).log("Client registered");
+        return registered;
     }
 }

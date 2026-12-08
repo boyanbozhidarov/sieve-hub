@@ -25,6 +25,7 @@ import com.sievehub.classifier.model.dto.ThreadContext;
 import com.sievehub.classifier.model.enums.CategoryEnum;
 import com.sievehub.classifier.model.enums.FolderRoleEnum;
 import com.sievehub.classifier.model.enums.PriorityEnum;
+import com.sievehub.classifier.support.LogCapture;
 import com.sievehub.classifier.support.ScriptedChatModel;
 
 import dev.langchain4j.data.message.ChatMessage;
@@ -96,8 +97,43 @@ class LlmBatchClassifierTest {
 
         assertThatThrownBy(() -> classifier(5).classify(PROFILE, batch))
                 .isInstanceOf(InvalidModelOutputException.class)
-                .hasMessageContaining("unknown id");
+                .hasMessageContaining("UNKNOWN_ID");
         assertThat(model.requests()).as("exactly one corrective retry").hasSize(3);
+    }
+
+    @Test
+    void classify_logsErrorKindsButNeverModelProducedText() {
+        model.text("READY").text("{\"items\":[{\"id\":\"Invoice_ACME_4711\"}]}")
+                .text("{\"items\":[{\"id\":\"Invoice_ACME_4711\"}]}");
+
+        try (LogCapture logs = LogCapture.start()) {
+            assertThatThrownBy(() -> classifier(5).classify(PROFILE, batch))
+                    .isInstanceOf(InvalidModelOutputException.class)
+                    .satisfies(e -> assertThat(e.getMessage()).doesNotContain("Invoice"));
+
+            assertThat(logs.render()).contains("UNKNOWN_ID").doesNotContain("Invoice");
+        }
+        assertThat(((UserMessage) model.requests().get(2).messages().getLast()).singleText())
+                .as("the reprompt still names the offending id")
+                .contains("Invoice_ACME_4711");
+    }
+
+    @Test
+    void classify_logsBatchSummaryWithTokensAndCost() {
+        model.text("READY").text(VALID_TWO);
+
+        try (LogCapture logs = LogCapture.start()) {
+            classifier(5).classify(PROFILE, batch);
+
+            assertThat(logs.events(event -> event.getFormattedMessage().equals("Classified batch")))
+                    .singleElement()
+                    .satisfies(event -> {
+                        assertThat(LogCapture.hasKeyValue(event, "model", "test-model")).isTrue();
+                        assertThat(LogCapture.hasKeyValue(event, "inputTokens", 20)).isTrue();
+                        // 20 input tokens at 1.00 + 10 output tokens at 2.00 USD per million
+                        assertThat(LogCapture.hasKeyValue(event, "costUsd", "0.00004")).isTrue();
+                    });
+        }
     }
 
     @Test

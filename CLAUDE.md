@@ -57,8 +57,7 @@ tasks spanning several subprojects, read each affected guide. Do not inline or i
 - `.env` (names in `.env.example`) feeds compose and the classifier. New compose service: own `postgres-init` mount,
   `docker/rabbitmq-init` user, `docker/vault-init` policy + token; ports only in `docker-compose.override.yml`.
 
-## Architecture & key flows
-- Design source of truth: `PROJECT_PLAN.md` (§1.9, §1.10); mailbox-reader/notification dirs are empty placeholders.
+## Architecture & key flows (design source of truth: `PROJECT_PLAN.md` §1.9, §1.10)
 - Tenant isolation: JWT `sub` → api `ClientContextFilter` → `ClientContext` → isolation `ClientScopedJpaTransactionManager`
   `set_config('app.client_id', …, true)` at tx begin → RLS policies (api `db/migration/V1__clients_and_mailboxes.sql`).
 - Messaging: api `MailboxService` → `api.outbox` (same tx) → `OutboxRelayService` → `sieve.api`, key = contracts
@@ -70,10 +69,11 @@ tasks spanning several subprojects, read each affected guide. Do not inline or i
 - Layered packages: `controller service repository mapper exception model/{dto/<feature>,entity,enums}`, `*Entity`.
 - Tickets: public YouTrack [board](https://boyanbozhidarov.youtrack.cloud/agiles/218-1/current) (`SH`); commit `SH-<n> …`,
   branch `task/SH-<n>-<slug>`, PR title with the key; Phase 2: task PRs into `epic/SH-14-imap-pipeline`, one epic PR to `main`.
-
-## Gotchas
-Plan vs code: per-client Vault Transit key, not envelope encryption (`ClientCrypto.java`); §4 Maven/Vault chosen;
-`SET LOCAL` = `set_config(..., true)`; no Redis yet; read views owner-rights, not `security_invoker` (api `V3__*.sql`).
+- Logs: ids/counts only — never mail content, credentials, tokens, prompts (no-secrets tests: api `NoSecretsInLogsTest`);
+  extra data as key-values (`log.atWarn().addKeyValue`), MDC keys only from isolation `logging/MdcKeys`; ERROR = needs a
+  human, stack trace once; ECS JSON via profile `docker` (`application-docker.yml`, set in each Dockerfile).
+- Plan vs code: per-client Vault Transit key, not envelope encryption (`ClientCrypto.java`); §4 Maven/Vault chosen;
+  `SET LOCAL` = `set_config(..., true)`; no Redis yet; read views owner-rights, not `security_invoker` (api `V3__*.sql`).
 
 ## Temporary — fix at the right implementation stage, then delete this section
 - `sieve_mailbox_reader_app` (api `postgres-init/01-api-roles.sh`, `mailbox_reader_role` in api `application.yml`): move to mailbox-reader's init.

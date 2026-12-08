@@ -16,6 +16,11 @@ sieve:
       max-retries: 2
       # Empty = not sent.
       enable-thinking: ${SIEVE_LLM_ENABLE_THINKING:false}
+      # USD per million tokens of the model above, only for the logged cost. Defaults: the Model Studio
+      # (Singapore) list price of the Qwen Flash tier; check it when changing the model or region.
+      price:
+        input-per-million: ${SIEVE_LLM_PRICE_INPUT_PER_MILLION:0.05}
+        output-per-million: ${SIEVE_LLM_PRICE_OUTPUT_PER_MILLION:0.40}
     batch-size: 20
     snippet-chars: 400
     body-max-chars: 6000

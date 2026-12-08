@@ -84,7 +84,7 @@ public class PromptRenderer {
 
     public UserMessage correctionRequest(ClassificationBatch batch, VerdictCheck check) {
         StringBuilder text = new StringBuilder("Your answer was rejected:\n");
-        check.errors().forEach(error -> text.append("- ").append(error).append('\n'));
+        check.errors().forEach(error -> text.append("- ").append(error.text()).append('\n'));
         if (!check.missingIds().isEmpty()) {
             text.append("- no item for ids: ").append(String.join(", ", check.missingIds())).append('\n');
         }
