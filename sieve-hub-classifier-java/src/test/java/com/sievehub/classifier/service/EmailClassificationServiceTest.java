@@ -40,6 +40,7 @@ import com.sievehub.classifier.model.dto.ThreadVerdict;
 import com.sievehub.classifier.model.enums.CategoryEnum;
 import com.sievehub.classifier.model.enums.DecidedByEnum;
 import com.sievehub.classifier.model.enums.PendingReasonEnum;
+import com.sievehub.classifier.model.enums.VerdictErrorEnum;
 import com.sievehub.classifier.model.enums.PriorityEnum;
 import com.sievehub.classifier.model.enums.SkipReasonEnum;
 import com.sievehub.classifier.rules.ImportantThreadHintRule;
@@ -99,7 +100,7 @@ class EmailClassificationServiceTest {
     void classify_keepsMessagesPendingWhenModelFailsOrAnswersInvalidly() {
         when(batchClassifier.classify(eq(PROFILE), any()))
                 .thenThrow(new ModelCallException(new IllegalStateException()))
-                .thenThrow(new InvalidModelOutputException(List.of("bad")));
+                .thenThrow(new InvalidModelOutputException(Map.of(VerdictErrorEnum.INVALID_JSON, 1)));
 
         ClassificationOutcome outcome = service.classify(PROFILE,
                 List.of(message("a"), message("b"), message("c")));

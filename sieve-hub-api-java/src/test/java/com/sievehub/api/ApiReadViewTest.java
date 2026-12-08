@@ -59,6 +59,20 @@ class ApiReadViewTest extends AbstractApiIntegrationTest {
         }
     }
 
+    @Test
+    void readerCanTellAnotherClientsMailboxFromAMissingOne() throws Exception {
+        TestClient alice = newClient();
+        TestClient bob = newClient();
+        UUID aliceMailbox = connectMailbox(alice, "alice-pw");
+
+        try (Connection reader = readerConnection()) {
+            assertThat(ownedByOtherClient(reader, bob.id().toString(), aliceMailbox)).isTrue();
+            assertThat(ownedByOtherClient(reader, alice.id().toString(), aliceMailbox)).isFalse();
+            assertThat(ownedByOtherClient(reader, bob.id().toString(), UUID.randomUUID())).isFalse();
+            assertThat(ownedByOtherClient(reader, "", aliceMailbox)).isFalse();
+        }
+    }
+
     private static Connection readerConnection() throws SQLException {
         return DriverManager.getConnection(POSTGRES.getJdbcUrl(), "sieve_mailbox_reader_app", MAILBOX_READER_PASSWORD);
     }
@@ -79,6 +93,24 @@ class ApiReadViewTest extends AbstractApiIntegrationTest {
                 }
             }
             return rows;
+        } finally {
+            connection.rollback();
+        }
+    }
+
+    private static boolean ownedByOtherClient(Connection connection, String clientId, UUID mailboxId)
+            throws SQLException {
+        connection.setAutoCommit(false);
+        try (PreparedStatement setClient = connection.prepareStatement("select set_config('app.client_id', ?, true)");
+             PreparedStatement select = connection.prepareStatement(
+                     "select api_read.v1_mailbox_owned_by_other_client(?)")) {
+            setClient.setString(1, clientId);
+            setClient.execute();
+            select.setObject(1, mailboxId);
+            try (ResultSet rs = select.executeQuery()) {
+                rs.next();
+                return rs.getBoolean(1);
+            }
         } finally {
             connection.rollback();
         }

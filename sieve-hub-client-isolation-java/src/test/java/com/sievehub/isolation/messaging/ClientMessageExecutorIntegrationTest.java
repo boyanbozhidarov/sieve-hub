@@ -3,10 +3,12 @@ package com.sievehub.isolation.messaging;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Instant;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.slf4j.MDC;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -19,15 +21,20 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import com.sievehub.contracts.SieveMessage;
 import com.sievehub.contracts.api.MailboxConnected;
 import com.sievehub.isolation.ClientContext;
+import com.sievehub.isolation.logging.MdcKeys;
 import com.sievehub.isolation.model.ClientId;
 import com.sievehub.isolation.support.IsolationContainers;
 import com.sievehub.isolation.support.IsolationTestApplication;
+import com.sievehub.isolation.support.LogCapture;
+import com.sievehub.isolation.support.TestAuditTable;
 
 /**
  * Runs as the PostgreSQL superuser, so row-level security on the view is not exercised here (the
- * api module tests it); this covers the client context, the transaction and the client filter.
+ * api module tests it); this covers the client context, the transaction, the client filter, the MDC
+ * and the access-denied audit. The view and the ownership function are stand-ins for api's.
  */
-@SpringBootTest(classes = IsolationTestApplication.class)
+@SpringBootTest(classes = IsolationTestApplication.class,
+        properties = "sieve.isolation.audit.table=" + TestAuditTable.NAME)
 @Import({IsolationContainers.class, ClientMessageExecutorIntegrationTest.OwnershipConfiguration.class})
 class ClientMessageExecutorIntegrationTest {
 
@@ -50,15 +57,25 @@ class ClientMessageExecutorIntegrationTest {
                 .param("own", OWN_MAILBOX).param("client", CLIENT)
                 .param("foreign", FOREIGN_MAILBOX).param("other", OTHER_CLIENT)
                 .update();
+        jdbcClient.sql("""
+                create or replace function api_read.v1_mailbox_owned_by_other_client(p_mailbox_id uuid)
+                    returns boolean language sql stable as $$
+                    select exists(select 1 from api_read.v1_mailbox m where m.id = p_mailbox_id
+                        and m.client_id <> nullif(current_setting('app.client_id', true), '')::uuid)
+                $$""").update();
+        TestAuditTable.create(jdbcClient);
     }
 
     @Test
     void ownMailbox_runsHandlerInTheClientsContextAndTransaction() {
         AtomicReference<ClientId> context = new AtomicReference<>();
         AtomicReference<String> setting = new AtomicReference<>();
+        AtomicReference<Map<String, String>> mdc = new AtomicReference<>();
+        MailboxConnected message = connected(OWN_MAILBOX);
 
-        boolean handled = executor.execute(connected(OWN_MAILBOX), () -> {
+        boolean handled = executor.execute(message, () -> {
             context.set(ClientContext.current());
+            mdc.set(MDC.getCopyOfContextMap());
             assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isTrue();
             setting.set(jdbcClient.sql("select current_setting('app.client_id', true)").query(String.class).single());
         });
@@ -66,17 +83,42 @@ class ClientMessageExecutorIntegrationTest {
         assertThat(handled).isTrue();
         assertThat(context.get()).isEqualTo(new ClientId(CLIENT));
         assertThat(setting.get()).isEqualTo(CLIENT.toString());
+        assertThat(mdc.get()).containsExactlyInAnyOrderEntriesOf(Map.of(
+                MdcKeys.CLIENT_ID, CLIENT.toString(),
+                MdcKeys.MESSAGE_ID, message.messageId().toString(),
+                MdcKeys.MESSAGE_TYPE, "MailboxConnected",
+                MdcKeys.MAILBOX_ID, OWN_MAILBOX.toString()));
         assertThat(ClientContext.currentIfPresent()).isEmpty();
+        assertThat(MDC.getCopyOfContextMap()).isNullOrEmpty();
     }
 
     @Test
-    void anotherClientsMailbox_isDropped() {
-        assertThat(executor.execute(connected(FOREIGN_MAILBOX), this::fail)).isFalse();
+    void anotherClientsMailbox_isDroppedAndAudited() {
+        MailboxConnected message = connected(FOREIGN_MAILBOX);
+
+        try (LogCapture logs = LogCapture.start()) {
+            assertThat(executor.execute(message, this::fail)).isFalse();
+
+            assertThat(logs.events(event -> LogCapture.hasKeyValue(event, "event.action", "access_denied")))
+                    .singleElement()
+                    .satisfies(event -> assertThat(event.getMDCPropertyMap())
+                            .containsEntry(MdcKeys.CLIENT_ID, CLIENT.toString())
+                            .containsEntry(MdcKeys.MESSAGE_ID, message.messageId().toString()));
+        }
+        assertThat(TestAuditTable.rowsFor(jdbcClient, FOREIGN_MAILBOX))
+                .filteredOn(row -> message.messageId().equals(row.get("message_id")))
+                .singleElement()
+                .satisfies(row -> assertThat(row.get("client_id")).isEqualTo(CLIENT));
+        assertThat(MDC.getCopyOfContextMap()).isNullOrEmpty();
     }
 
     @Test
-    void missingMailbox_isDropped() {
-        assertThat(executor.execute(connected(UUID.randomUUID()), this::fail)).isFalse();
+    void missingMailbox_isDroppedWithoutAudit() {
+        UUID missing = UUID.randomUUID();
+
+        assertThat(executor.execute(connected(missing), this::fail)).isFalse();
+
+        assertThat(TestAuditTable.rowsFor(jdbcClient, missing)).isEmpty();
     }
 
     @Test

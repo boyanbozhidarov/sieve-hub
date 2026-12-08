@@ -89,12 +89,19 @@ public class EmailClassificationService {
         try {
             verdict = batchClassifier.classify(profile, batch);
         } catch (ModelCallException e) {
-            log.warn("Model call failed for a batch of {} messages, they stay pending", batch.size(), e);
+            log.atWarn()
+                    .addKeyValue("size", batch.size())
+                    .addKeyValue("errorType", e.getCause().getClass().getSimpleName())
+                    .log("Model call failed, the batch stays pending");
+            // Provider exceptions may quote the request; the stack trace only at DEBUG.
+            log.debug("Model call failure", e);
             markAllPending(batch, PendingReasonEnum.MODEL_ERROR, pending);
             return;
         } catch (InvalidModelOutputException e) {
-            log.warn("Invalid model output for a batch of {} messages, they stay pending: {}",
-                    batch.size(), e.getMessage());
+            log.atWarn()
+                    .addKeyValue("size", batch.size())
+                    .addKeyValue("errorKinds", e.errorCounts())
+                    .log("Invalid model output, the batch stays pending");
             markAllPending(batch, PendingReasonEnum.INVALID_OUTPUT, pending);
             return;
         }

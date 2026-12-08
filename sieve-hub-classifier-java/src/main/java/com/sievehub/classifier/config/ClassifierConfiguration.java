@@ -1,10 +1,13 @@
 package com.sievehub.classifier.config;
 
 import java.time.Clock;
+import java.util.List;
 import java.util.Map;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+
+import com.sievehub.classifier.llm.LlmCallLogger;
 
 import dev.langchain4j.model.chat.Capability;
 import dev.langchain4j.model.chat.ChatModel;
@@ -28,7 +31,9 @@ public class ClassifierConfiguration {
                 .timeout(llm.timeout())
                 .maxRetries(llm.maxRetries())
                 .logRequests(false)
-                .logResponses(false);
+                .logResponses(false)
+                // Ids, tokens, cost and latency only.
+                .listeners(List.of(new LlmCallLogger(llm.price())));
         if (llm.enableThinking() != null) {
             builder.customParameters(Map.of("enable_thinking", llm.enableThinking()));
         }

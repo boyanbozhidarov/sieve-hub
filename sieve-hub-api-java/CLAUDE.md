@@ -63,10 +63,12 @@ shared contracts**. Do not inline or import it (e.g. Claude Code `@path`).
 - Boot 4.2: RabbitTemplate needs `spring-boot-starter-rabbitmq`; `-amqp` is only the AMQP 1.0 client (`pom.xml`).
 
 ## Architecture & key flows
-- Request → `BearerTokenAuthenticationFilter` (HS256, issuer `sieve-hub-api`) → `ClientContextFilter`
+- Request → `web/RequestIdFilter` (servlet filter, `HIGHEST_PRECEDENCE`, so 401s get a `requestId` too; clears the
+  MDC at the end) → `BearerTokenAuthenticationFilter` (HS256, issuer `sieve-hub-api`) → `ClientContextFilter`
   (added after it) wraps the chain in `ClientContext.runAs(ClientId.of(sub))` —
   `config/SecurityConfiguration.java`, `security/ClientContextFilter.java`.
-- Login is the only cross-client read: `repository/LoginLookupRepository.java` calls the `SECURITY DEFINER`
+- Login is the only cross-client data read (besides the boolean `mailbox_owned_by_other_client`, below):
+  `repository/LoginLookupRepository.java` calls the `SECURITY DEFINER`
   function `api.find_login` via `JdbcClient`, because the RLS-protected `client` table is unreadable
   without a context. Unknown users are verified against a dummy Argon2 hash (timing), usernames are
   lowercased on register and login (`service/LoginService.java`).
@@ -79,7 +81,9 @@ shared contracts**. Do not inline or import it (e.g. Claude Code `@path`).
 ## Conventions & invariants
 - Two isolation layers: RLS **and** repository methods filtered by client id
   (`findByIdAndClientId`, … in `repository/MailboxRepository.java`). Never use plain `findById` for
-  client data. A foreign row returns the same 404 body as a missing one (`CrossClientAccessTest`).
+  client data. A foreign row returns the same 404 body as a missing one (`CrossClientAccessTest`), but
+  `MailboxService.findOwned` asks the definer function `mailbox_owned_by_other_client` (`V4__audit_event.sql`) and
+  records foreign ones via isolation `AccessDeniedAudit` in `api.audit_event` (app role: INSERT/SELECT only).
 - The client id comes only from the JWT `sub`, never from a request body
   (`clientIdInRequestBodyIsIgnored`).
 - Entities with app-assigned UUIDs must extend `model/entity/NewAwareEntity.java`; otherwise Spring Data
@@ -101,6 +105,8 @@ shared contracts**. Do not inline or import it (e.g. Claude Code `@path`).
   touch Vault and nothing here calls `destroyClientKey` yet.
 
 ## Gotchas
+- Log assertions: `support/LogCapture` (Logback list appender, sets `com.sievehub` to DEBUG); `OutputCaptureExtension`
+  would miss MDC and key-values, which the plain test console pattern does not print.
 - Raw JDBC in tests must run inside `transactionTemplate` within `ClientContext.runAs`, otherwise
   `app.client_id` is never set and RLS hides every row (`RowLevelSecurityTest`).
 - AMQP tests (`MailboxEventsTest`): the relay runs on schedule in every test context, so a bound queue also gets

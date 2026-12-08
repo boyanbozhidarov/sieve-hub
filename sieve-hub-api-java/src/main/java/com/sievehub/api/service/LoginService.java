@@ -13,6 +13,10 @@ import com.sievehub.api.model.dto.auth.TokenResponseDto;
 import com.sievehub.api.repository.LoginLookupRepository;
 import com.sievehub.isolation.model.ClientId;
 
+import lombok.extern.slf4j.Slf4j;
+
+/** Logs the outcome by client id only; the username and the password are never logged. */
+@Slf4j
 @Service
 public class LoginService {
 
@@ -36,9 +40,16 @@ public class LoginService {
                 loginLookupRepository.findByUsername(request.username().toLowerCase(Locale.ROOT));
         String hash = login.map(LoginLookupRepository.LoginRecord::passwordHash).orElse(dummyHash);
         boolean matches = passwordEncoder.matches(request.password(), hash);
-        if (login.isEmpty() || !matches) {
+        if (login.isEmpty()) {
+            log.warn("Login failed: unknown user");
             throw new BadCredentialsException("Invalid username or password");
         }
-        return tokenService.issue(new ClientId(login.get().clientId()));
+        UUID clientId = login.get().clientId();
+        if (!matches) {
+            log.atWarn().addKeyValue("clientId", clientId).log("Login failed: wrong password");
+            throw new BadCredentialsException("Invalid username or password");
+        }
+        log.atInfo().addKeyValue("clientId", clientId).log("Login succeeded");
+        return tokenService.issue(new ClientId(clientId));
     }
 }

@@ -18,6 +18,10 @@ import com.sievehub.api.model.dto.common.ErrorResponseDto;
 
 import lombok.extern.slf4j.Slf4j;
 
+/**
+ * Client errors (4xx) are logged at DEBUG with status and code only; unexpected errors once at ERROR
+ * with the stack trace. Messages of client errors are never logged, they may echo request data.
+ */
 @Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -63,6 +67,9 @@ public class GlobalExceptionHandler {
     }
 
     private static ResponseEntity<ErrorResponseDto> error(HttpStatus status, String code, String message) {
+        if (status.is4xxClientError()) {
+            log.atDebug().addKeyValue("status", status.value()).addKeyValue("code", code).log("Client error");
+        }
         return ResponseEntity.status(status).body(new ErrorResponseDto(code, message));
     }
 }

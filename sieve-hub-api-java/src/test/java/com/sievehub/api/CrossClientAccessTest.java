@@ -6,26 +6,39 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 import javax.crypto.spec.SecretKeySpec;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import com.sievehub.api.support.AbstractApiIntegrationTest;
+import com.sievehub.api.support.LogCapture;
+import com.sievehub.isolation.ClientContext;
+import com.sievehub.isolation.logging.MdcKeys;
+import com.sievehub.isolation.model.ClientId;
 
 import tools.jackson.databind.JsonNode;
 
 /** PROJECT_PLAN 2.10: client A can never read, list, change or disconnect anything of client B. */
 class CrossClientAccessTest extends AbstractApiIntegrationTest {
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+    @Autowired
+    private TransactionTemplate transactionTemplate;
 
     @Test
     void otherClientsMailboxLooksExactlyLikeAMissingOne() throws Exception {
@@ -136,6 +149,42 @@ class CrossClientAccessTest extends AbstractApiIntegrationTest {
 
         postJson("/api/auth/register", null, Map.of("username", alice.username().toUpperCase(), "password", PASSWORD))
                 .andExpect(status().isConflict());
+    }
+
+    @Test
+    void attemptsOnAnotherClientsMailboxAreAuditedButMissingMailboxesAreNot() throws Exception {
+        TestClient alice = newClient();
+        TestClient bob = newClient();
+        UUID alicesMailbox = connectMailbox(alice, "alice-app-password");
+        UUID missing = UUID.randomUUID();
+
+        try (LogCapture logs = LogCapture.start()) {
+            getAs("/api/mailboxes/" + alicesMailbox, bob.token()).andExpect(status().isNotFound());
+            mockMvc.perform(delete("/api/mailboxes/" + alicesMailbox).header(HttpHeaders.AUTHORIZATION, bearer(bob)))
+                    .andExpect(status().isNotFound());
+            getAs("/api/mailboxes/" + missing, bob.token()).andExpect(status().isNotFound());
+
+            assertThat(logs.events(event -> LogCapture.hasKeyValue(event, "event.action", "access_denied")))
+                    .hasSize(2)
+                    .allSatisfy(event -> assertThat(event.getMDCPropertyMap())
+                            .containsEntry(MdcKeys.CLIENT_ID, bob.id().toString())
+                            .containsKey(MdcKeys.REQUEST_ID));
+        }
+
+        List<Map<String, Object>> bobsEvents = auditEvents(bob);
+        assertThat(bobsEvents).hasSize(2).allSatisfy(row -> {
+            assertThat(row.get("resource_id")).isEqualTo(alicesMailbox);
+            assertThat(row.get("resource_type")).isEqualTo("MAILBOX");
+            assertThat(row.get("event_type")).isEqualTo("ACCESS_DENIED");
+            assertThat(row.get("request_id")).isNotNull();
+        });
+        assertThat(auditEvents(alice)).isEmpty();
+        getAs("/api/mailboxes/" + alicesMailbox, alice.token()).andExpect(status().isOk());
+    }
+
+    private List<Map<String, Object>> auditEvents(TestClient client) {
+        return ClientContext.runAs(new ClientId(client.id()), () -> transactionTemplate.execute(status ->
+                jdbcTemplate.queryForList("select * from api.audit_event where client_id = ?", client.id())));
     }
 
     private static String bearer(TestClient client) {

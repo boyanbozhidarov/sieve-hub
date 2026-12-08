@@ -54,6 +54,9 @@ sieve:
       token: ${SIEVE_VAULT_TOKEN}
       transit-mount: transit
       key-prefix: client-
+    audit:
+      # Access-denied audit log, written by AccessDeniedAudit (V4__audit_event.sql).
+      table: api.audit_event
 
 management:
   endpoints:

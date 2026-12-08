@@ -3,6 +3,7 @@ package com.sievehub.api;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -60,6 +61,38 @@ class RowLevelSecurityTest extends AbstractApiIntegrationTest {
         assertThatThrownBy(() -> ClientContext.runAs(new ClientId(bob.id()), () -> transactionTemplate.execute(status ->
                 jdbcTemplate.update("insert into api.mailbox (id, client_id, display_name, provider, host, port, username)"
                         + " values (?, ?, 'x', 'IMAP', 'h', 993, 'u')", UUID.randomUUID(), alice.id()))))
+                .isInstanceOf(DataAccessException.class);
+    }
+
+    @Test
+    void auditEventsAreAppendOnlyForTheApplication() throws Exception {
+        TestClient alice = newClient();
+        ClientId client = new ClientId(alice.id());
+        UUID eventId = UUID.randomUUID();
+        ClientContext.runAs(client, () -> transactionTemplate.execute(status -> jdbcTemplate.update(
+                "insert into api.audit_event (id, client_id, occurred_at, event_type, resource_type, resource_id)"
+                        + " values (?, ?, now(), 'ACCESS_DENIED', 'MAILBOX', ?)", eventId, alice.id(), UUID.randomUUID())));
+
+        for (String statement : List.of("update api.audit_event set resource_type = 'X' where id = ?",
+                "delete from api.audit_event where id = ?")) {
+            assertThatThrownBy(() -> ClientContext.runAs(client, () -> transactionTemplate.execute(status ->
+                    jdbcTemplate.update(statement, eventId))))
+                    .as(statement)
+                    .isInstanceOf(DataAccessException.class)
+                    .rootCause().hasMessageContaining("permission denied");
+        }
+    }
+
+    @Test
+    void auditEventsOfAnotherClientCanNeitherBeWrittenNorRead() throws Exception {
+        TestClient alice = newClient();
+        TestClient bob = newClient();
+
+        assertThatThrownBy(() -> ClientContext.runAs(new ClientId(bob.id()), () -> transactionTemplate.execute(status ->
+                jdbcTemplate.update("insert into api.audit_event"
+                        + " (id, client_id, occurred_at, event_type, resource_type, resource_id)"
+                        + " values (?, ?, now(), 'ACCESS_DENIED', 'MAILBOX', ?)",
+                        UUID.randomUUID(), alice.id(), UUID.randomUUID()))))
                 .isInstanceOf(DataAccessException.class);
     }
 

@@ -1,0 +1,6 @@
+# Active in the container image (SPRING_PROFILES_ACTIVE in the Dockerfile).
+logging:
+  structured:
+    format:
+      # One ECS JSON object per line; MDC keys and log key-value pairs become top-level fields.
+      console: ecs

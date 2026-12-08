@@ -3,8 +3,8 @@
 # /docker-entrypoint-initdb.d. Flyway (as sieve_api_migrator) creates the tables and views afterwards.
 #
 # sieve_api_migrator        owns schemas "api" and "api_read" and runs the migrations. BYPASSRLS is needed
-#                           only by the SECURITY DEFINER functions (login lookup, outbox relay), which must
-#                           read across clients.
+#                           only by the SECURITY DEFINER functions (login lookup, outbox relay, foreign-mailbox
+#                           check for the audit log), which must read across clients.
 # sieve_api_app             used by the application: owns nothing, no BYPASSRLS, so row-level security applies.
 # sieve_api_read_owner      owns the read-only views in "api_read" (no login, no BYPASSRLS), so row-level
 #                           security filters the views by the reader's app.client_id.

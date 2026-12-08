@@ -46,9 +46,16 @@ public class OutboxRelayService {
             int published;
             do {
                 published = publishBatch();
+                if (published > 0) {
+                    log.atDebug().addKeyValue("count", published).log("Published outbox messages");
+                }
             } while (published == properties.outbox().batchSize());
         } catch (RuntimeException e) {
-            log.warn("Publishing outbox messages failed, retrying in the next run", e);
+            // Runs every poll interval while the broker or the database is down: no stack trace
+            // unless DEBUG is on, so an outage does not flood the log.
+            log.atWarn().addKeyValue("errorType", e.getClass().getSimpleName())
+                    .log("Publishing outbox messages failed, retrying in the next run");
+            log.debug("Outbox relay failure", e);
         }
     }
 

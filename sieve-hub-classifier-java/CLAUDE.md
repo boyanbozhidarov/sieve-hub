@@ -92,7 +92,8 @@ Paths below: `M` = `src/main/java/com/sievehub/classifier`, `T` = `src/test/java
   and per item by `M/llm/BatchVerdictValidator.java`.
 - Duplicate verdict id drops both items; only the retry answer's verdicts are used, so a retry must be
   complete. Unknown ids are sanitized (`[A-Za-z0-9_-]`, ≤ 20 chars) before being echoed to the model,
-  so no mail content leaks into error text (`M/llm/BatchVerdictValidator.java`).
+  so no mail content leaks into error text (`M/llm/BatchVerdictValidator.java`). Error texts go only into the
+  reprompt; logs and `InvalidModelOutputException` carry `VerdictErrorEnum` counts (`VerdictCheck.errorCounts`).
 - `read_body` returns only current-batch items; every call, even with malformed arguments
   (`toolArgumentsErrorHandler`), counts toward the limit; invented tool names do not (`M/llm/BatchBodyReader.java`).
 - Mail content goes to AI Services only as `TextContent`: a single `String` argument or `@UserMessage` is a
@@ -105,7 +106,9 @@ Paths below: `M` = `src/main/java/com/sievehub/classifier`, `T` = `src/test/java
   `{{personal_criteria}}`) are substituted in one pass; unknown placeholder → `IllegalStateException`;
   `prompts/criteria.md` is injected verbatim — no placeholders inside it (`M/llm/PromptRenderer.java`).
 - Request/response logging of the `ChatModel` is off on purpose (mail content) —
-  `M/config/ClassifierConfiguration.java`. Keep it off.
+  `M/config/ClassifierConfiguration.java`. Keep it off. Per-call model/tokens/cost/latency come from the
+  `ChatModelListener` `M/llm/LlmCallLogger.java` (DEBUG; not invoked by `ScriptedChatModel`); cost uses
+  `sieve.classifier.llm.price` (USD per million tokens, defaults in `application.yml` must follow the model).
 
 ## Temporary — fix at the right implementation stage, then delete this section
 - Profile values (`M/model/dto/ClassificationProfile.java`) go into the system prompt without the untrusted
